@@ -40,6 +40,11 @@ const EnvSchema = z
      * `none` only if they are deployed on different sites (requires HTTPS).
      */
     COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    /**
+     * Folder for uploaded charger photos when they are stored on local disk (development).
+     * Relative paths are resolved from the API's working directory. Kept out of git.
+     */
+    UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
     /** Set to "false" to disable rate limiting (automated tests only). */
     RATE_LIMIT_ENABLED: z
       .enum(['true', 'false'])

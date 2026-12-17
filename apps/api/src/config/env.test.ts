@@ -19,6 +19,7 @@ describe('parseEnv', () => {
       REFRESH_TOKEN_TTL_DAYS: 30,
       BCRYPT_COST: 12,
       COOKIE_SAME_SITE: 'lax',
+      UPLOAD_DIR: 'uploads',
       RATE_LIMIT_ENABLED: true,
     });
   });

@@ -63,6 +63,7 @@ export const testCharger: ChargerDto = {
   hostConfirmedAvailableAt: null,
   isDemo: false,
   availabilityRules: [],
+  images: [],
   privateDetails: {
     addressLine: 'B-204, Green Meadows, Baner Road',
     postalCode: '411045',

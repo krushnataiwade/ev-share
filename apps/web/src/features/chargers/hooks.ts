@@ -38,3 +38,13 @@ export const useSetAvailabilityRules = () =>
 export const usePublishCharger = () => useChargerMutation(chargersApi.publish);
 export const useDeactivateCharger = () => useChargerMutation(chargersApi.deactivate);
 export const useConfirmAvailability = () => useChargerMutation(chargersApi.confirmAvailability);
+
+export const useUploadChargerImages = () =>
+  useChargerMutation(({ id, files }: { id: string; files: File[] }) =>
+    chargersApi.uploadImages(id, files),
+  );
+
+export const useRemoveChargerImage = () =>
+  useChargerMutation(({ id, imageId }: { id: string; imageId: string }) =>
+    chargersApi.removeImage(id, imageId),
+  );

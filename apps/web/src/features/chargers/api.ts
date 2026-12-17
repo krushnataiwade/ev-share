@@ -22,4 +22,11 @@ export const chargersApi = {
   deactivate: (id: string) => apiRequest<ChargerDto>(`/chargers/${id}/deactivate`, json('POST')),
   confirmAvailability: (id: string) =>
     apiRequest<ChargerDto>(`/chargers/${id}/confirm-availability`, json('POST')),
+  uploadImages: (id: string, files: File[]) => {
+    const body = new FormData();
+    for (const file of files) body.append('images', file);
+    return apiRequest<ChargerDto>(`/chargers/${id}/images`, { method: 'POST', body });
+  },
+  removeImage: (id: string, imageId: string) =>
+    apiRequest<ChargerDto>(`/chargers/${id}/images/${imageId}`, { method: 'DELETE' }),
 };

@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { ChargerPhotos } from '../components/ChargerPhotos';
 import { ChargerStatusBadge } from '../components/ChargerStatusBadge';
 import { ScheduleEditor } from '../components/ScheduleEditor';
 import { formatDuration, formatPrice } from '../format';
@@ -226,6 +227,18 @@ export function ManageChargerPage() {
               setRules.mutate({ id: data.id, rules }, { onSuccess: onSaved })
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Photos</h2>
+          </CardTitle>
+          <CardDescription>Shown on your listing. The first photo is the cover.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ChargerPhotos charger={data} />
         </CardContent>
       </Card>
 

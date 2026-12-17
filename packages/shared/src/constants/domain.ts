@@ -118,3 +118,9 @@ export const SLOT_MINUTES = 30;
 /** Platform limits on one booking; a charger may only tighten them. */
 export const MIN_BOOKING_MINUTES = 30;
 export const MAX_BOOKING_MINUTES = 480;
+
+/** Charger photos: per-charger count, per-file size, and the accepted upload formats. */
+export const MAX_CHARGER_IMAGES = 8;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type ImageMimeType = (typeof IMAGE_MIME_TYPES)[number];

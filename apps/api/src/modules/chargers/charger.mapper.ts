@@ -18,6 +18,10 @@ export const CHARGER_INCLUDE = {
     select: { dayOfWeek: true, startMinute: true, endMinute: true },
     orderBy: [{ dayOfWeek: 'asc' }, { startMinute: 'asc' }],
   },
+  images: {
+    select: { id: true, url: true },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+  },
 } satisfies Prisma.ChargerInclude;
 
 export type ChargerRow = Prisma.ChargerGetPayload<{ include: typeof CHARGER_INCLUDE }>;
@@ -64,6 +68,7 @@ export function toChargerDto(
     hostConfirmedAvailableAt: row.hostConfirmedAvailableAt?.toISOString() ?? null,
     isDemo: row.isDemo,
     availabilityRules: row.availabilityRules,
+    images: row.images,
     privateDetails: includePrivate
       ? {
           addressLine: row.addressLine,

@@ -4,6 +4,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { prisma } from './lib/prisma';
+import { localStorage } from './lib/storage';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
@@ -40,6 +41,19 @@ export function createApp({
 
   const api = express.Router();
   api.use(healthRouter(pingDatabase));
+  // Locally stored photos (development; a CDN serves them once Cloudinary is in, ADR-15).
+  // Names are random and never reused, so they can be cached for good. Cross-origin, because
+  // the web app may be served from another site than the API in production.
+  api.use(
+    '/files',
+    express.static(localStorage.root, {
+      index: false,
+      dotfiles: 'deny',
+      immutable: true,
+      maxAge: '365d',
+      setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+    }),
+  );
   api.use(limiters.global);
   api.use(authRouter(limiters));
   api.use(usersRouter());

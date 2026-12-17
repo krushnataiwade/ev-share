@@ -196,6 +196,13 @@ export interface ChargerPrivateDetails {
   accessInstructions: string | null;
 }
 
+/** A listing photo. The first one is the cover. */
+export interface ChargerImageDto {
+  id: string;
+  /** Absolute (cloud storage) or relative to the API origin (local storage in development). */
+  url: string;
+}
+
 export interface ChargerDto {
   id: string;
   host: { id: string; displayName: string; verificationStatus: VerificationStatus };
@@ -224,6 +231,7 @@ export interface ChargerDto {
   hostConfirmedAvailableAt: string | null;
   isDemo: boolean;
   availabilityRules: AvailabilityRule[];
+  images: ChargerImageDto[];
   /** `null` unless the viewer may see the exact location and access details. */
   privateDetails: ChargerPrivateDetails | null;
   createdAt: string;

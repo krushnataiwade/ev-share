@@ -2,12 +2,62 @@ import {
   availabilityRulesSchema,
   createChargerSchema,
   idParamsSchema,
+  MAX_CHARGER_IMAGES,
+  MAX_IMAGE_BYTES,
   updateChargerSchema,
+  uuidSchema,
 } from '@ev-share/shared';
-import { type Request, type Response, Router } from 'express';
+import {
+  type NextFunction,
+  type Request,
+  type RequestHandler,
+  type Response,
+  Router,
+} from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import { AppError, fieldError } from '../../lib/errors';
 import { sendOk } from '../../lib/http';
 import { getAuth, optionalAuth, requireAuth, requireRole } from '../../middleware/auth';
+import * as images from './charger-images.service';
 import * as chargers from './chargers.service';
+
+const imageParamsSchema = z.object({ id: uuidSchema, imageId: uuidSchema });
+
+/**
+ * Multipart `images` files, kept in memory (at most 8 × 5 MB) because each one is checked
+ * and re-encoded before anything is written. Multer's errors become the standard envelope.
+ */
+function imageUpload(): RequestHandler {
+  const parse = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_IMAGE_BYTES,
+      files: MAX_CHARGER_IMAGES,
+      fields: 0,
+      parts: MAX_CHARGER_IMAGES,
+    },
+  }).array('images', MAX_CHARGER_IMAGES);
+
+  return (req: Request, res: Response, next: NextFunction) => {
+    parse(req, res, (err: unknown) => {
+      if (!(err instanceof multer.MulterError)) return next(err);
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return next(
+          new AppError(413, 'PAYLOAD_TOO_LARGE', 'Each photo must be 5 MB or smaller.', [
+            { path: 'images', message: 'Each photo must be 5 MB or smaller' },
+          ]),
+        );
+      }
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_PART_COUNT') {
+        return next(fieldError('images', `Upload at most ${MAX_CHARGER_IMAGES} photos at a time.`));
+      }
+      return next(
+        fieldError('images', 'Send the photos as multipart form data in the "images" field.'),
+      );
+    });
+  };
+}
 
 /** Charger listings: create/edit by hosts, public read of active chargers. */
 export function chargersRouter(): Router {
@@ -41,6 +91,26 @@ export function chargersRouter(): Router {
       const { id } = idParamsSchema.parse(req.params);
       const { rules } = availabilityRulesSchema.parse(req.body);
       sendOk(res, await chargers.setAvailabilityRules(id, getAuth(req), rules));
+    },
+  );
+
+  router.post(
+    '/chargers/:id/images',
+    requireAuth,
+    imageUpload(),
+    async (req: Request, res: Response) => {
+      const { id } = idParamsSchema.parse(req.params);
+      const files = Array.isArray(req.files) ? req.files : [];
+      sendOk(res, await images.addImages(id, getAuth(req), files), 201);
+    },
+  );
+
+  router.delete(
+    '/chargers/:id/images/:imageId',
+    requireAuth,
+    async (req: Request, res: Response) => {
+      const { id, imageId } = imageParamsSchema.parse(req.params);
+      sendOk(res, await images.removeImage(id, imageId, getAuth(req)));
     },
   );
 

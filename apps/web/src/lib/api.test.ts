@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/stores/auth';
 import { fail, ok, testSession } from '@/test/fixtures';
-import { ApiError, apiRequest, fieldErrors } from './api';
+import { ApiError, apiRequest, assetUrl, fieldErrors } from './api';
 
 function stubFetch(status: number, body: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -29,6 +29,16 @@ describe('apiRequest', () => {
     await apiRequest('/thing', { method: 'POST', body: JSON.stringify({ a: 1 }) });
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+  });
+
+  it('leaves the Content-Type of a file upload to the browser (multipart boundary)', async () => {
+    const fetchMock = stubFetch(201, { success: true, data: null });
+    const body = new FormData();
+    body.append('images', new File(['x'], 'bay.jpg', { type: 'image/jpeg' }));
+    await apiRequest('/thing', { method: 'POST', body });
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.body).toBe(body);
+    expect(new Headers(init.headers).has('Content-Type')).toBe(false);
   });
 
   it('turns an error envelope into an ApiError with code, details and request id', async () => {
@@ -148,5 +158,15 @@ describe('fieldErrors', () => {
     expect(fieldErrors(validation)).toEqual([{ path: 'email', message: 'Taken' }]);
     expect(fieldErrors(new ApiError(409, 'CONFLICT', 'x', { details: [] }))).toEqual([]);
     expect(fieldErrors(new Error('x'))).toEqual([]);
+  });
+});
+
+describe('assetUrl', () => {
+  it('keeps absolute URLs and resolves API paths against the API origin', () => {
+    expect(assetUrl('https://res.cloudinary.com/x/photo.webp')).toBe(
+      'https://res.cloudinary.com/x/photo.webp',
+    );
+    // VITE_API_URL is unset in tests: same origin, as in development.
+    expect(assetUrl('/api/v1/files/chargers/a/b.webp')).toBe('/api/v1/files/chargers/a/b.webp');
   });
 });

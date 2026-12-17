@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { FormError } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { assetUrl } from '@/lib/api';
 import { ChargerStatusBadge } from '@/features/chargers/components/ChargerStatusBadge';
 import { formatPrice } from '@/features/chargers/format';
 import { BecomeHostCard } from '../components/BecomeHostCard';
@@ -11,15 +12,25 @@ import { useHostProfile, useIsHost, useMyChargers } from '../hooks';
 
 function ChargerRow({ charger }: { charger: ChargerDto }) {
   const windows = charger.availabilityRules.length;
+  const cover = charger.images[0];
   return (
     <li>
       <Link
         to={`/host/chargers/${charger.id}`}
         className="flex items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:bg-accent/50"
       >
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-          <PlugZap className="size-5" aria-hidden="true" />
-        </span>
+        {cover ? (
+          <img
+            src={assetUrl(cover.url)}
+            alt=""
+            loading="lazy"
+            className="size-14 shrink-0 rounded-lg border object-cover"
+          />
+        ) : (
+          <span className="grid size-14 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+            <PlugZap className="size-6" aria-hidden="true" />
+          </span>
+        )}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="truncate font-medium">{charger.title}</span>

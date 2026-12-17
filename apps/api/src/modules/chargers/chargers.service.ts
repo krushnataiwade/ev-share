@@ -20,7 +20,7 @@ export interface Viewer {
 const isAdmin = (viewer?: Viewer) => viewer?.roles.includes('ADMIN') ?? false;
 const isOwner = (row: ChargerRow, viewer?: Viewer) => viewer?.userId === row.hostId;
 
-async function load(id: string): Promise<ChargerRow | null> {
+export async function load(id: string): Promise<ChargerRow | null> {
   return prisma.charger.findUnique({ where: { id }, include: CHARGER_INCLUDE });
 }
 
@@ -28,7 +28,7 @@ async function load(id: string): Promise<ChargerRow | null> {
  * Loads a charger the viewer may change. Unpublished chargers of other hosts answer 404
  * (their existence is not public); active ones answer 403.
  */
-async function loadForOwner(
+export async function loadForOwner(
   id: string,
   viewer: Viewer,
   { allowAdmin }: { allowAdmin: boolean },

@@ -1,4 +1,6 @@
 import { existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig } from 'vitest/config';
 
 // Locally the URLs come from apps/api/.env; in CI they are set as environment variables.
@@ -30,6 +32,8 @@ export default defineConfig({
       BCRYPT_COST: '4',
       // Off by default; the rate-limit tests turn it on for their own app instance.
       RATE_LIMIT_ENABLED: 'false',
+      // Photos written by tests go to a throwaway folder, never into the dev uploads.
+      UPLOAD_DIR: join(tmpdir(), 'ev-share-test-uploads'),
     },
     globalSetup: ['tests/globalSetup.ts'],
     // Test files share one database, so they run one at a time.

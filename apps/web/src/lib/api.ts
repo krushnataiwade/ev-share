@@ -26,8 +26,12 @@ export class ApiError extends Error {
   }
 }
 
-/** API base: same origin in development (Vite proxy), VITE_API_URL in production. */
-const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')}/api/v1`;
+/** API origin: same origin in development (Vite proxy), VITE_API_URL in production. */
+const API_ORIGIN = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const API_BASE = `${API_ORIGIN}/api/v1`;
+
+/** A file URL from the API: absolute (cloud storage) or a path on the API (local storage). */
+export const assetUrl = (url: string) => (url.startsWith('/') ? `${API_ORIGIN}${url}` : url);
 
 function isEnvelope(value: unknown): value is ApiResponse<unknown> {
   return typeof value === 'object' && value !== null && 'success' in value;
@@ -42,7 +46,8 @@ async function send<T>(path: string, init: RequestOptions): Promise<T> {
   const { auth = true, ...rest } = init;
   const headers = new Headers(rest.headers);
   headers.set('Accept', 'application/json');
-  if (rest.body !== undefined && !headers.has('Content-Type')) {
+  // FormData sets its own multipart Content-Type (with the boundary).
+  if (rest.body !== undefined && !(rest.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   const token = useAuthStore.getState().accessToken;
