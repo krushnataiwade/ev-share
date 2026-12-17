@@ -50,7 +50,8 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 
 ---
 
-## Phase 1 — Foundation
+## Phase 1 — Foundation ✅ (completed 2026-12-17, Day 1)
+Exit criteria met: `npm run dev` runs web + API; `/health` shows DB up (also in the web footer); CI green.
 - [x] Verify and pin current stable versions (Node LTS, React, Vite, Tailwind, shadcn, Express, Prisma, Vitest, Playwright): recorded in PROJECT_CONTEXT §4.4 (2026-12-17). TypeScript pinned to 6.0.3 and Prisma to 7.10.1 (both "latest" tags are unsuitable; see notes there)
 - [x] Init git repo, `.gitignore`, `.gitattributes`, `.editorconfig`, `.nvmrc`, `.npmrc` (exact versions, strict engines), npm workspaces (`packages/*`, `apps/*`)
 - [x] Root TypeScript base config (TS 6, strict), ESLint 10 flat config + typescript-eslint, Prettier
@@ -63,7 +64,7 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 - [x] Design tokens (slate surfaces, teal accent, amber/red states, Inter, 10/8 px radius) + root layout (skip link, header, footer) + honest landing page (no inert buttons, no invented data) + route error/404 page
 - [x] Web shows API health in the footer (Vite dev proxy `/api` → :4000; handles API down, DB down, checking)
 - [x] `.env.example` for api and web
-- [~] GitHub Actions CI: `npm ci`, prisma generate, typecheck, lint, format, unit + integration (postgres:18.7 service), web build (all steps pass locally after a clean `npm ci`; awaiting first run on GitHub)
+- [x] GitHub Actions CI: `npm ci`, prisma generate, typecheck, lint, format, unit + integration (postgres:18.7 service), web build. First run green in 51 s (run 50124826633)
 - [x] Update docs (commands, versions, README setup); root `npm run dev` runs API + web together
 
 ## Phase 2 — Authentication
@@ -151,7 +152,7 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 - 2026-12-17 · Phase 1 API skeleton · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ✅ shared 7/7, api 12/12 (env parsing; health against the real `evshare_test` DB; DB-down 503 without leaking the cause; request-id reuse/rejection; 404/400 envelopes; CORS allow/deny; security headers) · manual: `npm run dev -w @ev-share/api` → `GET /api/v1/health` = `200 {"status":"ok","db":"up","version":"0.1.0"}` ✅ · `npm audit` 0 vulnerabilities (after `effect` override)
 
 - 2026-12-17 · Phase 1 web shell + CI · clean `npm ci` (0 vulnerabilities) then every CI step locally: typecheck ✅ · lint ✅ · format:check ✅ · `npm test` ✅ shared 7/7, api 12/12, web 9/9 (API client: envelope unwrap, cookies, JSON header, error envelope, network error, non-JSON reply; ApiStatus: checking / connected / DB down / API down) · `npm run build` ✅ (JS 127 kB gzip, CSS 6 kB gzip) · manual: `npm run dev` → web :5173 200, `GET :5173/api/v1/health` via proxy = `{"status":"ok","db":"up"}` ✅ · screenshots (headless Edge): desktop 1440 px ✅, phone 390 px in a real 390 px frame ✅ (no overflow), footer shows the live API/DB status
+- 2026-12-17 · Phase 1 CI on GitHub · run 50124826633 ✅ 51 s: typecheck, lint, format, tests (shared 7/7, api 12/12 against postgres:18.7, web 9/9), build
 
 ## Next step
-1. Push, watch the first GitHub Actions run, tick the CI task → Phase 1 complete.
-2. Day 2: Phase 2 authentication (User/RefreshToken/Vehicle, register/login/refresh rotation/logout/me, guards, rate limits, web forms), then Phase 3 host profile + charger CRUD API.
+Day 2: Phase 2 authentication (User/RefreshToken/Vehicle, register/login/refresh rotation/logout/me, guards, rate limits, web forms), then Phase 3 host profile + charger CRUD API.

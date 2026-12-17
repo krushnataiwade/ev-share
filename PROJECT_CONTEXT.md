@@ -2,7 +2,7 @@
 
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
-**Current phase:** Phase 1 — Foundation (in progress)
+**Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
 **Code status:** Phase 1 foundation built and tested: monorepo, shared package, API skeleton (health endpoint, Prisma 7, PostgreSQL), web shell (landing page with live API status), CI workflow. Product features start in Phase 2.
 **Last updated:** 2026-12-17
 
@@ -665,7 +665,7 @@ Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPCo
 
 ## 20. Current status
 - Phase 0 planning complete and approved (2026-12-17). Phase 1 in progress.
-- Completed phases: none (implementation).
+- Completed phases: Phase 1 Foundation (2026-12-17; CI green). Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none (no code).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.
