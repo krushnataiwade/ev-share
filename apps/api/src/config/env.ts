@@ -4,23 +4,66 @@ import { z } from 'zod';
  * Environment variables, validated once at startup. The API refuses to boot with an
  * invalid environment instead of failing later in a confusing way (PROJECT_CONTEXT §14).
  */
-const EnvSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgresql:// URL' }),
-  /** Comma-separated list of browser origins allowed by CORS. */
-  WEB_ORIGIN: z
-    .string()
-    .default('http://localhost:5173')
-    .transform((value) =>
-      value
-        .split(',')
-        .map((origin) => origin.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.url()).min(1)),
-});
+const EnvSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, error: 'must be a postgresql:// URL' }),
+    /** Comma-separated list of browser origins allowed by CORS. */
+    WEB_ORIGIN: z
+      .string()
+      .default('http://localhost:5173')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.url()).min(1)),
+
+    /** HS256 signing secret for access tokens: at least 32 characters of randomness. */
+    JWT_ACCESS_SECRET: z
+      .string({
+        error:
+          "is required (generate one with: node -e \"console.log(require('crypto').randomBytes(48).toString('base64url'))\")",
+      })
+      .min(32, 'must be at least 32 characters'),
+    ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+    REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    /** bcrypt work factor. Tests use a low value for speed; production requires ≥ 12 (ADR-07). */
+    BCRYPT_COST: z.coerce.number().int().min(4).max(15).default(12),
+    /**
+     * SameSite for the refresh cookie. `lax` when web and API share a site (default);
+     * `none` only if they are deployed on different sites (requires HTTPS).
+     */
+    COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+    /** Set to "false" to disable rate limiting (automated tests only). */
+    RATE_LIMIT_ENABLED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production') {
+      if (env.BCRYPT_COST < 12) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BCRYPT_COST'],
+          message: 'must be at least 12 in production',
+        });
+      }
+      if (!env.RATE_LIMIT_ENABLED) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RATE_LIMIT_ENABLED'],
+          message: 'cannot be disabled in production',
+        });
+      }
+    }
+  });
 
 export type Env = z.infer<typeof EnvSchema>;
 

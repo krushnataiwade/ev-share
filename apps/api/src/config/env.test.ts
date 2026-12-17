@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env';
 
-const valid = { DATABASE_URL: 'postgresql://user:pw@localhost:5432/db' };
+const valid = {
+  DATABASE_URL: 'postgresql://user:pw@localhost:5432/db',
+  JWT_ACCESS_SECRET: 'x'.repeat(32),
+};
 
 describe('parseEnv', () => {
   it('applies defaults for optional settings', () => {
@@ -11,7 +14,29 @@ describe('parseEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_URL: valid.DATABASE_URL,
       WEB_ORIGIN: ['http://localhost:5173'],
+      JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET,
+      ACCESS_TOKEN_TTL_MINUTES: 15,
+      REFRESH_TOKEN_TTL_DAYS: 30,
+      BCRYPT_COST: 12,
+      COOKIE_SAME_SITE: 'lax',
+      RATE_LIMIT_ENABLED: true,
     });
+  });
+
+  it('requires a JWT secret of at least 32 characters', () => {
+    expect(() => parseEnv({ ...valid, JWT_ACCESS_SECRET: undefined })).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => parseEnv({ ...valid, JWT_ACCESS_SECRET: 'short' })).toThrow(/at least 32/);
+  });
+
+  it('refuses weak bcrypt cost or disabled rate limiting in production', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(() => parseEnv({ ...production, BCRYPT_COST: '4' })).toThrow(/BCRYPT_COST/);
+    expect(() => parseEnv({ ...production, RATE_LIMIT_ENABLED: 'false' })).toThrow(
+      /RATE_LIMIT_ENABLED/,
+    );
+    expect(parseEnv({ ...valid, BCRYPT_COST: '4', RATE_LIMIT_ENABLED: 'false' }).BCRYPT_COST).toBe(
+      4,
+    );
   });
 
   it('splits a comma-separated WEB_ORIGIN list', () => {

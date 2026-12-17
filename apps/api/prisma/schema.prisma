@@ -22,6 +22,18 @@ enum UserStatus {
   SUSPENDED
 }
 
+/// Indian connector standards (PROJECT_CONTEXT §6.1).
+enum ConnectorType {
+  TYPE_2
+  CCS2
+  CHADEMO
+  GB_T
+  BHARAT_AC001
+  BHARAT_DC001
+  IEC_60309
+  DOMESTIC_15A_SOCKET
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   /// Always stored lowercase (normalised in the service layer).
@@ -38,6 +50,44 @@ model User {
   updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
 
   configUpdates PlatformConfig[]
+  refreshTokens RefreshToken[]
+  vehicles      Vehicle[]
+}
+
+/// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
+/// All tokens issued from one login share a familyId; reusing a revoked token revokes the family.
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique @db.Char(64)
+  familyId     String    @db.Uuid
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  replacedById String?   @db.Uuid
+  userAgent    String?   @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Vehicle {
+  id                 String          @id @default(uuid()) @db.Uuid
+  userId             String          @db.Uuid
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  nickname           String          @db.VarChar(50)
+  make               String?         @db.VarChar(50)
+  model              String?         @db.VarChar(50)
+  batteryCapacityKwh Decimal         @db.Decimal(5, 1)
+  maxAcKw            Decimal         @db.Decimal(4, 1)
+  maxDcKw            Decimal?        @db.Decimal(5, 1)
+  connectorTypes     ConnectorType[]
+  isDefault          Boolean         @default(false)
+  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
+
+  @@index([userId])
 }
 
 /// Business rules changeable without a redeploy (ADR-18). Each key's value is validated by Zod.

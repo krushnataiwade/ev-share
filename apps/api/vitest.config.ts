@@ -25,6 +25,11 @@ export default defineConfig({
       LOG_LEVEL: 'silent',
       DATABASE_URL: testDatabaseUrl,
       WEB_ORIGIN: 'http://localhost:5173',
+      JWT_ACCESS_SECRET: 'test-only-secret-that-is-long-enough-1234567890',
+      // Fast hashing in tests only; production enforces >= 12.
+      BCRYPT_COST: '4',
+      // Off by default; the rate-limit tests turn it on for their own app instance.
+      RATE_LIMIT_ENABLED: 'false',
     },
     globalSetup: ['tests/globalSetup.ts'],
     // Test files share one database, so they run one at a time.
