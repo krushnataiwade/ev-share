@@ -1,4 +1,4 @@
-import type { AuthSession, AuthUser } from '@ev-share/shared';
+import type { AuthSession, AuthUser, ChargerDto } from '@ev-share/shared';
 
 export const testUser: AuthUser = {
   id: '0b6f6a3e-8f1c-4f7a-9a7e-2f4c1d2e3f40',
@@ -30,3 +30,46 @@ export const ok = (data: unknown, status = 200) => envelope(status, { success: t
 
 export const fail = (status: number, code: string, message: string, details?: unknown) =>
   envelope(status, { success: false, error: { code, message, details } });
+
+/** A draft home charger as its host sees it, with the private details. */
+export const testCharger: ChargerDto = {
+  id: '5c1e9f7a-2b3d-4e6f-8a9b-0c1d2e3f4a5b',
+  host: {
+    id: '7a8b9c0d-1e2f-4a3b-8c5d-6e7f8a9b0c1d',
+    displayName: 'Asha',
+    verificationStatus: 'UNVERIFIED',
+  },
+  title: 'Home wallbox in Baner',
+  description: 'A 7.4 kW wallbox in a covered society parking bay.',
+  locality: 'Baner',
+  city: 'Pune',
+  state: 'Maharashtra',
+  approxLatitude: 18.5605,
+  approxLongitude: 73.7869,
+  timezone: 'Asia/Kolkata',
+  chargerType: 'AC',
+  powerKw: 7.4,
+  connectorTypes: ['TYPE_2'],
+  pricingModel: 'PER_HOUR',
+  priceAmount: 8000,
+  currency: 'INR',
+  bookingMode: 'REQUEST',
+  minBookingMinutes: 60,
+  maxBookingMinutes: 240,
+  amenities: ['COVERED_PARKING'],
+  safetyInstructions: null,
+  status: 'DRAFT',
+  verificationStatus: 'UNVERIFIED',
+  hostConfirmedAvailableAt: null,
+  isDemo: false,
+  availabilityRules: [],
+  privateDetails: {
+    addressLine: 'B-204, Green Meadows, Baner Road',
+    postalCode: '411045',
+    latitude: 18.559,
+    longitude: 73.7868,
+    accessInstructions: 'Ask the guard for bay 14.',
+  },
+  createdAt: '2026-12-18T00:00:00.000Z',
+  updatedAt: '2026-12-18T00:00:00.000Z',
+};

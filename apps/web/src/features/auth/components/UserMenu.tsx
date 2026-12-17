@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, UserRound } from 'lucide-react';
+import { ChevronDown, LogOut, PlugZap, UserRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
@@ -54,6 +54,12 @@ export function UserMenu() {
           <Link to="/account">
             <UserRound aria-hidden="true" />
             Account
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/host">
+            <PlugZap aria-hidden="true" />
+            {user.roles.includes('HOST') ? 'Hosting' : 'Share your charger'}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>

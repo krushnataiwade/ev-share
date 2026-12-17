@@ -43,6 +43,39 @@ export const router = createBrowserRouter([
               Component: (await import('@/features/account/pages/AccountPage')).AccountPage,
             }),
           },
+          {
+            // Shows the become-a-host card to users who are not hosts yet.
+            path: 'host',
+            lazy: async () => ({
+              Component: (await import('@/features/hosts/pages/HostDashboardPage'))
+                .HostDashboardPage,
+            }),
+          },
+        ],
+      },
+      {
+        element: <RequireAuth roles={['HOST']} />,
+        children: [
+          {
+            path: 'host/chargers/new',
+            lazy: async () => ({
+              Component: (await import('@/features/chargers/pages/NewChargerPage')).NewChargerPage,
+            }),
+          },
+          {
+            path: 'host/chargers/:id',
+            lazy: async () => ({
+              Component: (await import('@/features/chargers/pages/ManageChargerPage'))
+                .ManageChargerPage,
+            }),
+          },
+          {
+            path: 'host/chargers/:id/edit',
+            lazy: async () => ({
+              Component: (await import('@/features/chargers/pages/EditChargerPage'))
+                .EditChargerPage,
+            }),
+          },
         ],
       },
       { path: '*', element: <RouteError /> },

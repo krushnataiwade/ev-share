@@ -11,9 +11,12 @@ export function applyServerFieldErrors<T extends FieldValues>(
   fields: readonly Path<T>[],
 ): boolean {
   let applied = false;
+  const known = fields as readonly string[];
   for (const { path, message } of fieldErrors(error)) {
-    if ((fields as readonly string[]).includes(path)) {
-      setError(path as Path<T>, { type: 'server', message });
+    // "connectorTypes.0" belongs to the "connectorTypes" field.
+    const field = known.includes(path) ? path : path.split('.')[0];
+    if (field && known.includes(field)) {
+      setError(field as Path<T>, { type: 'server', message });
       applied = true;
     }
   }
