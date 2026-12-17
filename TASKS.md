@@ -1,0 +1,153 @@
+# EV Share — Tasks
+
+Legend: `[x]` done and verified · `[ ]` pending · `[~]` in progress · ⚠ blocked
+Rule: a task is ticked only after it has been verified (tests run, behaviour observed). Record test results under each phase.
+
+---
+
+## Phase 0 — Product Planning ✅
+- [x] Read project instructions and master brief
+- [x] Competitive check (P2P sharing exists: EVmatch, Co Charger, ChargePool, Bolt.Earth P2P)
+- [x] Critical evaluation of the 5 differentiators
+- [x] MVP / V2 / Future scope
+- [x] Architecture + ADR log
+- [x] Folder structure
+- [x] Database schema (planned)
+- [x] API modules & endpoints (planned)
+- [x] Booking lifecycle, policies, QR check-in design
+- [x] Estimator, Match Engine, Reliability, Availability Confidence, Simulation specs
+- [x] Security requirements, testing strategy, roadmap, risks
+- [x] Created PROJECT_CONTEXT.md, TASKS.md, README.md
+- [x] **Plan approved by project owner** (2026-12-17, defaults below accepted)
+
+**Decisions accepted with the plan:**
+1. Monorepo with `packages/shared` for pure domain logic and Zod schemas
+2. TanStack Query added for server state (one dependency beyond the brief)
+3. PostGIS deferred to V2 (bounding box + Haversine in MVP)
+4. Approximate public location; exact address after confirmed booking
+5. No Payment tables in MVP; payments + deposits in V2 (Razorpay test mode)
+6. Reviews/reports phase moved before intelligence phase
+
+---
+
+## 7-day delivery plan (2026-12-17 → 2026-12-24)
+
+Decided 2026-12-17: the project must be finished within one week. The code is built step by step; the owner handles admin installs, account sign-ins and review. Each day ends with green tests and a commit.
+
+| Day | Date | Scope (phases) |
+|---|---|---|
+| 1 | Thu 17 Dec | Tool installs; Phase 1 foundation (monorepo, tooling, Postgres, Prisma, health endpoint, web shell, CI) |
+| 2 | Fri 18 Dec | Phase 2 auth + vehicles; Phase 3 host profile + charger CRUD API |
+| 3 | Sat 19 Dec | Phase 3 charger UI; Phase 4 estimator, search, geocode, map/list discovery, charger detail |
+| 4 | Sun 20 Dec | Phase 5 availability, bookings (exclusion constraint, state machine, sweeper), notifications + UI |
+| 5 | Mon 21 Dec | Phase 6 QR check-in/out + simulated sessions; Phase 7 reviews, favorites, reports |
+| 6 | Tue 22 Dec | Phase 8 reliability, availability confidence, match engine, Trust panel; Phase 9 host + admin dashboards |
+| 7 | Wed 23 Dec | Phase 10 seed data, Playwright golden path, security pass; Phase 11 deploy |
+| buffer | Thu 24 Dec | Fixes and final docs |
+
+**Never cut (the core promises):** DB-level double-booking prevention + concurrency test, booking state machine tests, honest labels (simulated/estimated/demo), approximate public location, engine unit tests.
+**Reduced to fit the week:** component tests only for Trust panel, simulation badge and forms; admin config is edited as validated JSON (no per-key forms); host analytics = summary numbers + one chart; charger images go straight to Cloudinary only if an account is ready by Day 3, otherwise they move to V2.
+
+---
+
+## Phase 1 — Foundation
+- [x] Verify and pin current stable versions (Node LTS, React, Vite, Tailwind, shadcn, Express, Prisma, Vitest, Playwright): recorded in PROJECT_CONTEXT §4.4 (2026-12-17). TypeScript pinned to 6.0.3 and Prisma to 7.10.1 (both "latest" tags are unsuitable; see notes there)
+- [x] Init git repo, `.gitignore`, `.gitattributes`, `.editorconfig`, `.nvmrc`, `.npmrc` (exact versions, strict engines), npm workspaces (`packages/*`, `apps/*`)
+- [x] Root TypeScript base config (TS 6, strict), ESLint 10 flat config + typescript-eslint, Prettier
+- [ ] Local PostgreSQL 18 (native Windows service; Docker Desktop could not be installed, see ADR-20) with `evshare` dev and `evshare_test` databases
+- [ ] API: Express app/server split, Zod env validation, pino logger, requestId, helmet, CORS, error handler, response envelope
+- [ ] Prisma init, first migration (User + PlatformConfig only), Prisma client singleton
+- [ ] `GET /api/v1/health` with DB check, plus integration test
+- [x] `packages/shared` skeleton with Vitest wired (first module `money.ts`: paise conversion + ₹ formatting, 7 tests)
+- [ ] Web: Vite + React + TS, Tailwind, shadcn/ui init, React Router, TanStack Query, API client
+- [ ] Design tokens (colours, type, spacing, radius) + base layout + landing page shell
+- [ ] Web shows API health (proves frontend ↔ backend connection)
+- [ ] `.env.example` for api and web
+- [ ] GitHub Actions CI: install, typecheck, lint, unit, integration (Postgres service)
+- [ ] Update docs (commands, versions)
+
+## Phase 2 — Authentication
+- [ ] Schema: User (full), RefreshToken, Vehicle
+- [ ] Register / login / refresh (rotation + reuse detection) / logout / me
+- [ ] `requireAuth`, `requireRole` middleware
+- [ ] Auth rate limiting
+- [ ] Profile update, change password, vehicles CRUD
+- [ ] Web: login/register forms (RHF + Zod), auth store, silent refresh, protected routes, role guards
+- [ ] Tests: auth flows, token rotation/reuse, authorization matrix, validation errors
+
+## Phase 3 — Host & Charger Management
+- [ ] Schema: HostProfile, Charger, ChargerImage, AvailabilityRule (table only)
+- [ ] Become host; host profile
+- [ ] Charger CRUD (DRAFT → publish rules), deactivate, approximate-location generation
+- [ ] StorageService + local image upload (limits, validation)
+- [ ] Web: My chargers, Add/Edit charger (multi-step form, map pin picker), images
+- [ ] Tests: ownership, publish validation, upload limits, private field gating
+
+## Phase 4 — Discovery + Estimator
+- [ ] `domain/estimator` + unit tests (incl. worked example from PROJECT_CONTEXT §9)
+- [ ] Search API (bounding box + Haversine, filters, sort, pagination)
+- [ ] Geocode proxy (cache, rate limit, User-Agent)
+- [ ] Web: map/list discovery (Leaflet), filters, charger detail, calculator UI
+- [ ] Tests: search filters/sorting/distance accuracy, geocode rate limit
+
+## Phase 5 — Availability & Bookings
+- [ ] Schema: AvailabilityBlock, Booking, BookingEvent, Notification; exclusion constraint migration
+- [ ] `domain/availability/slots` + `domain/booking/stateMachine` + policy, with unit tests
+- [ ] Availability rules/blocks API; free-slot API
+- [ ] Booking create (validation, idempotency, INSTANT/REQUEST), approve/reject, cancel with attribution
+- [ ] Sweeper job + lazy transitions (EXPIRED, NO_SHOW, auto-complete)
+- [ ] User no-show restriction policy
+- [ ] In-app notifications on lifecycle events
+- [ ] Web: slot picker, booking confirmation, my bookings, host booking management, notifications
+- [ ] Tests: **concurrency (20 parallel → 1 success)**, every transition, fake-clock sweeper, policy edge cases
+
+## Phase 6 — Check-in & Charging Simulation
+- [ ] QR pass (token issue/hash/consume), check-in, check-out, access-failure report
+- [ ] Schema: ChargingSession; `ChargingProvider` + `SimulatedChargingProvider`; `domain/simulation`
+- [ ] Session start/progress/stop endpoints
+- [ ] Web: pass with QR, check-in, live simulated session (polling), summary; SIMULATION badge
+- [ ] Tests: token reuse/expiry/window, simulation math, auto-stop at booking end
+
+## Phase 7 — Trust data
+- [ ] Schema: Review, Favorite, Report
+- [ ] Reviews (eligibility, one per booking, host reply), favorites, reports
+- [ ] Web: review form, review list, favorites page, report dialogs
+- [ ] Tests: eligibility, duplicates, authorization
+
+## Phase 8 — Intelligence
+- [ ] Schema: ChargerMetrics; recompute on events
+- [ ] `domain/reliability` + tests (shrinkage, attribution, display thresholds)
+- [ ] `domain/availability/confidence` + tests
+- [ ] `domain/matching` + tests (filters, normalisation, presets, explanations, ties)
+- [ ] Recommendations API; Trust panel; recommendations UI with "How is this calculated?"
+- [ ] Tests: API returns breakdowns consistent with domain functions
+
+## Phase 9 — Dashboards
+- [ ] Host analytics API + UI (Recharts)
+- [ ] Admin: stats, users, chargers, verification, reports, reviews, bookings, config, audit log
+- [ ] Tests: analytics numbers vs fixtures; admin authorization; audit entries written
+
+## Phase 10 — Hardening
+- [ ] Playwright golden path + failure paths
+- [ ] Security checklist review (PROJECT_CONTEXT §14)
+- [ ] Accessibility + responsive audit
+- [ ] Performance check (search query plans, indexes)
+
+## Phase 11 — Deployment
+- [ ] Cloudinary storage provider
+- [ ] Managed Postgres + migrations in deploy
+- [ ] API + web hosting, env config, CORS, cookies over HTTPS
+- [ ] Monitoring/logging, seeded demo data (flagged)
+
+---
+
+## Bugs
+- ✅ Resolved 2026-12-17 (owner turned Smart App Control off; state verified `0`). **Env: Windows Smart App Control blocks native binaries** (2026-12-17). `vitest run` fails with `Cannot find native binding` because `rolldown-binding.win32-x64-msvc.node` is blocked (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`). Not a code bug. Fix: owner turns Smart App Control off (decided 2026-12-17). Details in PROJECT_CONTEXT §20.
+
+## Test results log
+- 2026-12-17 · Phase 1 Tasks 2–3 · `npm install` (146 packages, 0 vulnerabilities) ✅ · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ⚠ blocked by Smart App Control (see Bugs)
+- 2026-12-17 · Phase 1 shared skeleton · after Smart App Control was turned off: `npm test` ✅ 1 file, 7 tests passed (vitest 5.1.2)
+
+## Next step
+1. Owner: run `gh auth login` (Smart App Control off ✅, PostgreSQL 18 service running ✅).
+2. Create the `evshare` / `evshare_test` databases and app role, then the API skeleton (Express, env validation, Prisma 7, health endpoint).

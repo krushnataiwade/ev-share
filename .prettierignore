@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+package-lock.json
+apps/api/src/generated
+playwright-report
+test-results
+docs/*.pdf
+# Planning documents are hand-formatted
+PROJECT_CONTEXT.md
+TASKS.md
