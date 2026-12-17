@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phase 1 (foundation) in progress.** No application code exists yet. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phase 1 (foundation).** The monorepo, the API health check and the landing page work; product features start in Phase 2. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -48,22 +48,28 @@ packages/shared Zod schemas, types, pure domain logic (estimator, matching, reli
 e2e/            Playwright tests
 ```
 
-## Setup (planned, finalised in Phase 1)
+## Setup
 
-Prerequisites: Node.js 24 LTS, npm 11, Docker Desktop, Git. Exact package versions: [PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-pinned-versions-verified-against-the-npm-registry-and-nodejsorg-on-2026-12-17).
+Prerequisites: Node.js 24 LTS, npm 11, PostgreSQL 18 (a local service or any reachable instance), Git. Exact package versions: [PROJECT_CONTEXT.md §4.4](PROJECT_CONTEXT.md#44-pinned-versions-verified-against-the-npm-registry-and-nodejsorg-on-2026-12-17).
 
 ```bash
-git clone <repo-url> ev-share && cd ev-share
+git clone https://github.com/krushnataiwade/ev-share.git && cd ev-share
 npm install
-cp apps/api/.env.example apps/api/.env      # then fill in values
-cp apps/web/.env.example apps/web/.env
-docker compose up -d                        # starts PostgreSQL
-npm run db:migrate                          # apply Prisma migrations
-npm run db:seed                             # optional demo data (flagged as demo)
-npm run dev                                 # runs web + api
+
+# Once: an app role plus dev and test databases (run as the postgres superuser)
+psql -U postgres -c "CREATE ROLE evshare LOGIN CREATEDB PASSWORD 'choose-a-password'" \
+  -c "CREATE DATABASE evshare OWNER evshare" -c "CREATE DATABASE evshare_test OWNER evshare"
+
+cp apps/api/.env.example apps/api/.env     # put the password into both database URLs
+npm run db:migrate -w @ev-share/api         # apply Prisma migrations to the dev database
+npm run dev                                 # API on :4000, web on http://localhost:5173
 ```
 
-## Environment variables (planned)
+The web app needs no `.env` in development (Vite proxies `/api` to the API). Demo seed data arrives in a later phase.
+
+## Environment variables
+
+In use now: `NODE_ENV`, `PORT`, `LOG_LEVEL`, `DATABASE_URL`, `DATABASE_URL_TEST`, `WEB_ORIGIN` (api) and `VITE_API_URL` (web). The others arrive with their phases.
 
 | Variable                                      | Where | Purpose                            |
 | --------------------------------------------- | ----- | ---------------------------------- |
@@ -79,14 +85,14 @@ npm run dev                                 # runs web + api
 
 Never commit `.env`. Only `.env.example` is committed.
 
-## Testing (planned)
+## Testing
 
 ```bash
-npm run test           # unit tests (shared domain + web components)
-npm run test:api       # API integration tests against a real test Postgres
-npm run test:e2e       # Playwright end-to-end
-npm run typecheck && npm run lint
+npm test               # all tests: shared unit tests, API integration tests (real test Postgres, auto-migrated), web component tests
+npm run typecheck && npm run lint && npm run format:check
 ```
+
+GitHub Actions runs all of the above plus a production build on every push and pull request to `main`. Playwright end-to-end tests arrive in Phase 10.
 
 ## Deployment (planned, Phase 11)
 

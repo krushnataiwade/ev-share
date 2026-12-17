@@ -59,12 +59,12 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 - [x] Prisma 7 init (`prisma.config.ts`, `prisma-client` generator, `@prisma/adapter-pg`), first migration `init` (User + PlatformConfig), Prisma client singleton
 - [x] `GET /api/v1/health` with DB check (2 s timeout, 503 when DB down), plus integration tests
 - [x] `packages/shared` skeleton with Vitest wired (first module `money.ts`: paise conversion + ₹ formatting, 7 tests)
-- [ ] Web: Vite + React + TS, Tailwind, shadcn/ui init, React Router, TanStack Query, API client
-- [ ] Design tokens (colours, type, spacing, radius) + base layout + landing page shell
-- [ ] Web shows API health (proves frontend ↔ backend connection)
-- [~] `.env.example` for api and web (api done)
-- [ ] GitHub Actions CI: install, typecheck, lint, unit, integration (Postgres service)
-- [ ] Update docs (commands, versions)
+- [x] Web: Vite 8 + React 19 + TS, Tailwind 4, shadcn/ui (button, card, badge; `cn` helper package), React Router 8, TanStack Query, envelope-aware API client (`ApiError` with code/details/requestId; NETWORK_ERROR / BAD_RESPONSE)
+- [x] Design tokens (slate surfaces, teal accent, amber/red states, Inter, 10/8 px radius) + root layout (skip link, header, footer) + honest landing page (no inert buttons, no invented data) + route error/404 page
+- [x] Web shows API health in the footer (Vite dev proxy `/api` → :4000; handles API down, DB down, checking)
+- [x] `.env.example` for api and web
+- [~] GitHub Actions CI: `npm ci`, prisma generate, typecheck, lint, format, unit + integration (postgres:18.7 service), web build (all steps pass locally after a clean `npm ci`; awaiting first run on GitHub)
+- [x] Update docs (commands, versions, README setup); root `npm run dev` runs API + web together
 
 ## Phase 2 — Authentication
 - [ ] Schema: User (full), RefreshToken, Vehicle
@@ -142,14 +142,16 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 ---
 
 ## Bugs
+- ✅ Resolved 2026-12-17: `tsx watch` started under `concurrently` never began listening on :4000 (no error output); also, stopping background dev tasks on Windows left orphaned `node` processes holding ports. Fix: API dev script now uses Node's built-in watcher (`node --watch --env-file=.env --import tsx src/server.ts`); always free ports 4000/5173 after stopping dev servers.
 - ✅ Resolved 2026-12-17 (owner turned Smart App Control off; state verified `0`). **Env: Windows Smart App Control blocks native binaries** (2026-12-17). `vitest run` fails with `Cannot find native binding` because `rolldown-binding.win32-x64-msvc.node` is blocked (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`). Not a code bug. Fix: owner turns Smart App Control off (decided 2026-12-17). Details in PROJECT_CONTEXT §20.
 
 ## Test results log
 - 2026-12-17 · Phase 1 Tasks 2–3 · `npm install` (146 packages, 0 vulnerabilities) ✅ · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ⚠ blocked by Smart App Control (see Bugs)
 - 2026-12-17 · Phase 1 shared skeleton · after Smart App Control was turned off: `npm test` ✅ 1 file, 7 tests passed (vitest 5.1.2)
-
 - 2026-12-17 · Phase 1 API skeleton · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ✅ shared 7/7, api 12/12 (env parsing; health against the real `evshare_test` DB; DB-down 503 without leaking the cause; request-id reuse/rejection; 404/400 envelopes; CORS allow/deny; security headers) · manual: `npm run dev -w @ev-share/api` → `GET /api/v1/health` = `200 {"status":"ok","db":"up","version":"0.1.0"}` ✅ · `npm audit` 0 vulnerabilities (after `effect` override)
 
+- 2026-12-17 · Phase 1 web shell + CI · clean `npm ci` (0 vulnerabilities) then every CI step locally: typecheck ✅ · lint ✅ · format:check ✅ · `npm test` ✅ shared 7/7, api 12/12, web 9/9 (API client: envelope unwrap, cookies, JSON header, error envelope, network error, non-JSON reply; ApiStatus: checking / connected / DB down / API down) · `npm run build` ✅ (JS 127 kB gzip, CSS 6 kB gzip) · manual: `npm run dev` → web :5173 200, `GET :5173/api/v1/health` via proxy = `{"status":"ok","db":"up"}` ✅ · screenshots (headless Edge): desktop 1440 px ✅, phone 390 px in a real 390 px frame ✅ (no overflow), footer shows the live API/DB status
+
 ## Next step
-1. Owner: run `gh auth login` (Smart App Control off ✅, PostgreSQL 18 service running ✅).
-2. Web app shell (Vite + React + Tailwind + shadcn/ui, router, TanStack Query, API client, design tokens, landing page showing API health), then GitHub Actions CI, then push.
+1. Push, watch the first GitHub Actions run, tick the CI task → Phase 1 complete.
+2. Day 2: Phase 2 authentication (User/RefreshToken/Vehicle, register/login/refresh rotation/logout/me, guards, rate limits, web forms), then Phase 3 host profile + charger CRUD API.

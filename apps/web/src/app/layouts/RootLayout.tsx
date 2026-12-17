@@ -1,0 +1,39 @@
+import { Zap } from 'lucide-react';
+import { Link, Outlet, ScrollRestoration } from 'react-router';
+import { ApiStatus } from '@/features/system/components/ApiStatus';
+
+export function RootLayout() {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:shadow"
+      >
+        Skip to content
+      </a>
+
+      <header className="border-b bg-card/80 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <Zap className="size-4" aria-hidden="true" />
+            </span>
+            EV Share
+          </Link>
+        </div>
+      </header>
+
+      <main id="main" className="flex-1">
+        <Outlet />
+      </main>
+
+      <footer className="border-t bg-card">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p>EV Share · early preview build. Features are being added phase by phase.</p>
+          <ApiStatus />
+        </div>
+      </footer>
+      <ScrollRestoration />
+    </div>
+  );
+}

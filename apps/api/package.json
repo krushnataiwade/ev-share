@@ -5,14 +5,13 @@
   "description": "EV Share REST API (Express 5 + Prisma 7 + PostgreSQL)",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/server.ts",
+    "dev": "node --watch --env-file=.env --import tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:test:deploy": "node scripts/migrate-test-db.mjs",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

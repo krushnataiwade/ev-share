@@ -14,6 +14,8 @@
   },
   "packageManager": "npm@11.17.0",
   "scripts": {
+    "dev": "concurrently --names api,web --prefix-colors cyan,magenta --kill-others-on-fail \"npm run dev -w @ev-share/api\" \"npm run dev -w @ev-share/web\"",
+    "build": "npm run build -w @ev-share/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -27,6 +29,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
+    "concurrently": "10.1.0",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",

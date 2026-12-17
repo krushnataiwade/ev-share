@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 1 — Foundation (in progress)
-**Code status:** Monorepo + shared package + API skeleton (health endpoint, Prisma 7, PostgreSQL) working and tested. Web app not started.
+**Code status:** Phase 1 foundation built and tested: monorepo, shared package, API skeleton (health endpoint, Prisma 7, PostgreSQL), web shell (landing page with live API status), CI workflow. Product features start in Phase 2.
 **Last updated:** 2026-12-17
 
 ---
@@ -154,6 +154,8 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | | leaflet / react-leaflet / @types/leaflet | 1.9.4 / 5.0.0 / 1.9.23 |
 | | recharts | 3.11.3 |
 | | lucide-react | 1.94.0 |
+| | radix-ui (shadcn primitives) / cn (shadcn class merger) / class-variance-authority | 1.9.0 / 0.5.2 / 0.7.1 |
+| | tw-animate-css / @fontsource-variable/inter | 1.5.0 / 5.3.2 |
 | Shared | zod | 4.6.7 |
 | Backend | express / @types/express | 5.3.0 / 5.0.6 |
 | | prisma / @prisma/client / @prisma/adapter-pg | **7.10.1** (see note 2) |
@@ -165,10 +167,11 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | Testing | vitest / @vitest/coverage-v8 | 5.1.2 / 5.1.2 |
 | | supertest | 7.3.2 |
 | | @testing-library/react / jest-dom / user-event | 16.3.3 / 8.0.0 / 14.6.15 |
-| | jsdom | 31.3.0 |
+| | jsdom / @testing-library/dom | 31.3.0 / 10.4.2 |
 | | @playwright/test | 1.66.0 |
 | Tooling | eslint / @eslint/js / typescript-eslint | 10.17.0 / 10.0.1 / 8.76.0 |
-| | eslint-plugin-react-hooks / eslint-plugin-react-refresh / globals | 7.1.1 / 0.5.8 / 17.15.0 |
+| | eslint-plugin-react-hooks / eslint-plugin-react-refresh / globals / eslint-config-prettier | 7.1.1 / 0.5.8 / 17.15.0 / 10.2.0 |
+| | @types/node (Node 24 types) | 24.19.5 |
 | | prettier | 3.10.3 |
 | | concurrently | 10.1.0 |
 
@@ -177,6 +180,9 @@ Notes:
 2. **Prisma's npm "latest" tag points to `8.0.0-rc.43`, a release candidate.** We pin the stable 7.10.1. Prisma 7 needs a `prisma.config.ts`, the `prisma-client` generator with an explicit output path, and a driver adapter (`@prisma/adapter-pg`).
 3. Any packages not listed here are pinned when they are introduced, and this table is updated.
 4. **Security override:** `prisma` 7.10.1's CLI config loader pins `effect@3.20.0` (GHSA-7589-6fvf-x4pw, ReDoS, high). Root `package.json` `overrides` forces the patched `effect@3.22.6` (same major). `npm audit` is clean; `npm ls effect` reports it as "invalid" only because Prisma asks for exactly 3.20.0. Remove the override once Prisma ships a fixed version.
+5. **shadcn/ui now imports `cn` from the `cn` npm package** (maintained by shadcn; compiled replacement for `clsx` + `tailwind-merge`), so the web app has no `lib/utils.ts`.
+6. **npm 11 install-script approval:** dependency install scripts (`prisma` preinstall, `@prisma/engines` postinstall, `esbuild` postinstall) are deliberately left unapproved: a clean `npm ci` plus every CI step (incl. migrations) passes without them. Approve with `npm approve-scripts <pkg>` only if something breaks.
+7. CI: GitHub Actions `actions/checkout@v7`, `actions/setup-node@v7` (Node from `.nvmrc`), service image `postgres:18.7-alpine`.
 
 ---
 
@@ -646,14 +652,16 @@ Run from the repository root unless noted.
 | Command | What it does |
 |---|---|
 | `npm install` | Install all workspaces (also runs `prisma generate` for the API) |
-| `npm run dev -w @ev-share/api` | API on http://localhost:4000 with auto-reload (reads `apps/api/.env`) |
+| `npm run dev` | API on http://localhost:4000 **and** web on http://localhost:5173 (Vite proxies `/api` to the API) |
+| `npm run dev -w @ev-share/api` | API only, auto-reload via `node --watch` (reads `apps/api/.env`) |
+| `npm run build` | Production build of the web app (`apps/web/dist`) |
 | `npm run db:migrate -w @ev-share/api` | Create/apply a migration on the dev DB (`prisma migrate dev`) |
 | `npm run db:studio -w @ev-share/api` | Browse the dev DB in Prisma Studio |
 | `npm test` | All unit + integration tests; API tests migrate and use `evshare_test` automatically |
 | `npm run typecheck` · `npm run lint` · `npm run format:check` | Static checks (CI runs all three) |
 
 Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). Credentials live only in git-ignored `apps/api/.env`.
-Stopping a dev server on Windows: check the port is really free (`Get-NetTCPConnection -LocalPort 4000`); child `node` processes can outlive the terminal task.
+Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
 - Phase 0 planning complete and approved (2026-12-17). Phase 1 in progress.
