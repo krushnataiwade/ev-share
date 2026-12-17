@@ -12,11 +12,15 @@ export const uuidSchema = z.uuid({ error: 'Invalid id' });
 /** Route params of the form `/:id`. */
 export const idParamsSchema = z.object({ id: uuidSchema });
 
-/** Optional free text: trims, and treats an empty string as "not provided". */
+/**
+ * Optional free text, trimmed. A blank string or null means "no value" (null, which clears
+ * the column on update); leaving the field out means "unchanged".
+ */
 export const optionalText = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Must be at most ${max} characters`)
-    .transform((value) => (value === '' ? undefined : value))
+    .transform((value) => (value === '' ? null : value))
+    .nullable()
     .optional();

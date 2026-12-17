@@ -16,11 +16,13 @@ describe('createVehicleSchema', () => {
     expect(createVehicleSchema.parse(nexon)).toMatchObject(nexon);
   });
 
-  it('treats empty optional text as not provided', () => {
-    expect(createVehicleSchema.parse({ ...nexon, make: '  ', model: '' })).toMatchObject({
-      make: undefined,
-      model: undefined,
+  it('turns blank optional text into null and keeps omitted fields omitted', () => {
+    expect(createVehicleSchema.parse({ ...nexon, make: '  ', model: null })).toMatchObject({
+      make: null,
+      model: null,
     });
+    const update = updateVehicleSchema.parse({ nickname: 'Car' });
+    expect('make' in update).toBe(false);
   });
 
   it('enforces the same ranges as the database check constraints', () => {

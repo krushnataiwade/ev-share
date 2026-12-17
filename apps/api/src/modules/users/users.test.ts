@@ -112,6 +112,24 @@ describe('/users/me/vehicles', () => {
     expect(defaults.map((v) => v.nickname)).toEqual(['Ather 450X']);
   });
 
+  it('never leaves a user with vehicles but no default', async () => {
+    const { accessToken, user } = await createSignedInUser(app);
+    // The web form always sends isDefault; false must not stop the first vehicle being default.
+    const first = await request(app)
+      .post('/api/v1/users/me/vehicles')
+      .set(as(accessToken))
+      .send({ ...nexon, isDefault: false });
+    expect(first.body.data.isDefault).toBe(true);
+
+    const unset = await request(app)
+      .patch(`/api/v1/users/me/vehicles/${first.body.data.id}`)
+      .set(as(accessToken))
+      .send({ isDefault: false, nickname: 'Renamed' });
+    expect(unset.status).toBe(200);
+    expect(unset.body.data).toMatchObject({ nickname: 'Renamed', isDefault: true });
+    expect(await prisma.vehicle.count({ where: { userId: user.id, isDefault: true } })).toBe(1);
+  });
+
   it('promotes another vehicle when the default one is deleted', async () => {
     const { accessToken } = await createSignedInUser(app);
     const car = await request(app)
@@ -151,6 +169,22 @@ describe('/users/me/vehicles', () => {
     expect(patch.status).toBe(404);
     expect(del.status).toBe(404);
     expect((await prisma.vehicle.findUniqueOrThrow({ where: { id } })).nickname).toBe('Nexon EV');
+  });
+
+  it('clears optional text with a blank value and leaves omitted fields alone', async () => {
+    const { accessToken } = await createSignedInUser(app);
+    const car = await request(app)
+      .post('/api/v1/users/me/vehicles')
+      .set(as(accessToken))
+      .send(nexon);
+    const id = car.body.data.id as string;
+
+    const cleared = await request(app)
+      .patch(`/api/v1/users/me/vehicles/${id}`)
+      .set(as(accessToken))
+      .send({ make: '  ' });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data).toMatchObject({ make: null, model: nexon.model });
   });
 
   it('validates input and ids', async () => {

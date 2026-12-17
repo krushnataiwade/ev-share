@@ -51,7 +51,8 @@ export async function createVehicle(
 ): Promise<VehicleDto> {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.vehicle.count({ where: { userId } });
-    const isDefault = input.isDefault ?? existing === 0;
+    // Whenever a user has vehicles, exactly one is the default: the first always is.
+    const isDefault = existing === 0 || input.isDefault === true;
     if (isDefault) await clearDefault(tx, userId);
     const row = await tx.vehicle.create({
       data: {
@@ -77,8 +78,13 @@ export async function updateVehicle(
 ): Promise<VehicleDto> {
   return prisma.$transaction(async (tx) => {
     await findOwned(tx, userId, id);
-    if (input.isDefault === true) await clearDefault(tx, userId);
-    const row = await tx.vehicle.update({ where: { id }, data: input });
+    // `isDefault: false` is ignored: the default moves only by choosing another vehicle.
+    const { isDefault, ...fields } = input;
+    if (isDefault === true) await clearDefault(tx, userId);
+    const row = await tx.vehicle.update({
+      where: { id },
+      data: isDefault === true ? { ...fields, isDefault } : fields,
+    });
     return toVehicleDto(row);
   });
 }
