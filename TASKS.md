@@ -67,14 +67,15 @@ Exit criteria met: `npm run dev` runs web + API; `/health` shows DB up (also in 
 - [x] GitHub Actions CI: `npm ci`, prisma generate, typecheck, lint, format, unit + integration (postgres:18.7 service), web build. First run green in 51 s (run 50124826633)
 - [x] Update docs (commands, versions, README setup); root `npm run dev` runs API + web together
 
-## Phase 2 — Authentication
-- [ ] Schema: User (full), RefreshToken, Vehicle
-- [ ] Register / login / refresh (rotation + reuse detection) / logout / me
-- [ ] `requireAuth`, `requireRole` middleware
-- [ ] Auth rate limiting
-- [ ] Profile update, change password, vehicles CRUD
-- [ ] Web: login/register forms (RHF + Zod), auth store, silent refresh, protected routes, role guards
-- [ ] Tests: auth flows, token rotation/reuse, authorization matrix, validation errors
+## Phase 2 — Authentication ✅ (completed 2026-12-18, Day 2)
+Exit criteria met: register → account → add vehicle → reload (session restored) → sign out → protected page → sign in again, verified in a real browser; CI green.
+- [x] Schema: User (full), RefreshToken (`familyId` per login), Vehicle (check constraints + partial unique index "one default per user"); migration `auth_and_vehicles`
+- [x] Register / login / refresh (rotation + reuse detection revokes the family) / logout / me. Login is timing-equalised and gives one error for unknown email and wrong password
+- [x] `requireAuth`, `requireRole` middleware; Origin check on refresh/logout (cookie CSRF)
+- [x] Auth rate limiting (login 5/min per IP+email, register 5/min per IP, global 300/15 min)
+- [x] Profile update, change password (`POST /auth/password`, see PROJECT_CONTEXT §7.2), vehicles CRUD. A user with vehicles always has exactly one default
+- [x] Web: login/register forms (RHF + shared Zod schemas, server field errors mapped onto fields), Zustand auth store (access token in memory only), silent session restore on load, single-flight refresh + one retry on 401, `RequireAuth` (roles) / `GuestOnly` guards, safe `?next=` redirects, header user menu, account page (profile, vehicles, password). Auth and account pages are lazy routes
+- [x] Tests: auth flows, token rotation/reuse, authorization matrix, validation errors (API 52); web client refresh/single-flight, guards, login form (web 32)
 
 ## Phase 3 — Host & Charger Management
 - [ ] Schema: HostProfile, Charger, ChargerImage, AvailabilityRule (table only)
@@ -143,6 +144,10 @@ Exit criteria met: `npm run dev` runs web + API; `/health` shows DB up (also in 
 ---
 
 ## Bugs
+- ✅ Resolved 2026-12-18 (found by the browser check): the first vehicle was not made default when the client sent `isDefault: false` (the web form always sends it). The server now always makes the first vehicle default and ignores `isDefault: false` on update, so a user with vehicles always has exactly one default. Tests added.
+- ✅ Resolved 2026-12-18 (found by the browser check): signing out from /account ended on /login instead of the home page. React Router applies navigations in a transition, so clearing the session first let the still-rendered /account guard redirect. Fix: navigate home with `flushSync`, then clear the session.
+- ✅ Resolved 2026-12-18: clearing a vehicle's make/model was silently ignored (blank text became `undefined`, meaning "unchanged"). `optionalText` now turns blank into `null`, which clears the column; an omitted field still means unchanged. Tests added.
+- ⚠ Env note 2026-12-18: Prisma 7 no longer regenerates the client after `migrate dev`; run `npm run db:generate -w @ev-share/api` after every migration (TypeScript errors about missing models otherwise). Stopping a background `npm run dev` on Windows can still leave the `vite` and `node --watch` children running; free ports 4000/5173 by PID.
 - ✅ Resolved 2026-12-17: `tsx watch` started under `concurrently` never began listening on :4000 (no error output); also, stopping background dev tasks on Windows left orphaned `node` processes holding ports. Fix: API dev script now uses Node's built-in watcher (`node --watch --env-file=.env --import tsx src/server.ts`); always free ports 4000/5173 after stopping dev servers.
 - ✅ Resolved 2026-12-17 (owner turned Smart App Control off; state verified `0`). **Env: Windows Smart App Control blocks native binaries** (2026-12-17). `vitest run` fails with `Cannot find native binding` because `rolldown-binding.win32-x64-msvc.node` is blocked (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`). Not a code bug. Fix: owner turns Smart App Control off (decided 2026-12-17). Details in PROJECT_CONTEXT §20.
 
@@ -150,9 +155,10 @@ Exit criteria met: `npm run dev` runs web + API; `/health` shows DB up (also in 
 - 2026-12-17 · Phase 1 Tasks 2–3 · `npm install` (146 packages, 0 vulnerabilities) ✅ · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ⚠ blocked by Smart App Control (see Bugs)
 - 2026-12-17 · Phase 1 shared skeleton · after Smart App Control was turned off: `npm test` ✅ 1 file, 7 tests passed (vitest 5.1.2)
 - 2026-12-17 · Phase 1 API skeleton · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ✅ shared 7/7, api 12/12 (env parsing; health against the real `evshare_test` DB; DB-down 503 without leaking the cause; request-id reuse/rejection; 404/400 envelopes; CORS allow/deny; security headers) · manual: `npm run dev -w @ev-share/api` → `GET /api/v1/health` = `200 {"status":"ok","db":"up","version":"0.1.0"}` ✅ · `npm audit` 0 vulnerabilities (after `effect` override)
-
 - 2026-12-17 · Phase 1 web shell + CI · clean `npm ci` (0 vulnerabilities) then every CI step locally: typecheck ✅ · lint ✅ · format:check ✅ · `npm test` ✅ shared 7/7, api 12/12, web 9/9 (API client: envelope unwrap, cookies, JSON header, error envelope, network error, non-JSON reply; ApiStatus: checking / connected / DB down / API down) · `npm run build` ✅ (JS 127 kB gzip, CSS 6 kB gzip) · manual: `npm run dev` → web :5173 200, `GET :5173/api/v1/health` via proxy = `{"status":"ok","db":"up"}` ✅ · screenshots (headless Edge): desktop 1440 px ✅, phone 390 px in a real 390 px frame ✅ (no overflow), footer shows the live API/DB status
 - 2026-12-17 · Phase 1 CI on GitHub · run 50124826633 ✅ 51 s: typecheck, lint, format, tests (shared 7/7, api 12/12 against postgres:18.7, web 9/9), build
+- 2026-12-18 · Phase 2 API · migration `auth_and_vehicles` applied; `prisma migrate diff` against the schema is empty (hand-written checks and partial index are kept) · typecheck ✅ · lint ✅ · format ✅ · `npm test` ✅ shared 25/25, api 50/50, web 9/9 · `npm audit` 0 vulnerabilities · commit ae1c848, CI run 50127965425 ✅ 78 s
+- 2026-12-18 · Phase 2 web · typecheck ✅ · lint ✅ · format ✅ · `npm test` ✅ shared 25/25, api 52/52, web 32/32 (109 total) · `npm run build` ✅ no warnings (entry 163 kB gzip; account page 7.7 kB and form libraries 43 kB load on demand) · manual end-to-end in headless Edge, desktop 1280 px and phone 390 px, 11/11 checks ✅: visitor header, register validation, register → /account, vehicle validation, add vehicle (first is Default), reload keeps the session, refresh cookie unreadable from JS, sign out → home, signed-out /account → /login?next=%2Faccount, wrong password banner with reference id, sign in → back to /account, no horizontal scroll at 390 px, no console errors or warnings
 
 ## Next step
-Day 2: Phase 2 authentication (User/RefreshToken/Vehicle, register/login/refresh rotation/logout/me, guards, rate limits, web forms), then Phase 3 host profile + charger CRUD API.
+Day 2 (continued): Phase 3 API: HostProfile + Charger + ChargerImage + AvailabilityRule schema, become-host, charger CRUD with DRAFT → publish rules, approximate-location generation, ownership/private-field tests. Charger UI follows on Day 3.

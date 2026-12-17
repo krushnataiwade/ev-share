@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phase 1 foundation built and tested: monorepo, shared package, API skeleton (health endpoint, Prisma 7, PostgreSQL), web shell (landing page with live API status), CI workflow. Product features start in Phase 2.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 (hosts and chargers) is next.
 **Last updated:** 2026-12-17
 
 ---
@@ -108,6 +108,7 @@ React SPA (Vite)  ──HTTPS/JSON──▶  Express API (one process)  ──Pr
 
 ### 4.2 Backend layering (per module)
 `routes` (URL → middleware chain) → `controller` (parse request, call service, shape response) → `service` (business rules, transactions, ownership checks) → Prisma.
+Validation: controllers call `schema.parse(req.body)` with the shared Zod schemas (the web forms use the same schemas); the error handler turns a `ZodError` into 400 `VALIDATION_ERROR` with `details: [{ path, message }]`. This replaces a generic `validate()` middleware: the parsed, typed value stays in the controller instead of being written back onto `req`.
 We deliberately **skip a separate repository layer**: Prisma already is a typed data-access layer, and wrapping it doubles the boilerplate for little gain at this size.
 
 ### 4.3 Key technical decisions (ADR log)
@@ -162,7 +163,8 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | | pg / @types/pg | 8.23.1 / 8.23.1 |
 | | pino / pino-http / pino-pretty | 10.4.0 / 11.0.0 / 13.2.0 |
 | | helmet / cors / express-rate-limit / cookie-parser | 9.0.0 / 2.8.6 / 8.7.6 / 1.4.7 |
-| | bcryptjs / jsonwebtoken | 3.0.3 / 9.0.3 |
+| | bcryptjs / jsonwebtoken / @types/jsonwebtoken | 3.0.3 / 9.0.3 / 9.0.10 |
+| | @types/cookie-parser | 1.4.10 |
 | | tsx (dev runner) | 4.23.16 |
 | Testing | vitest / @vitest/coverage-v8 | 5.1.2 / 5.1.2 |
 | | supertest | 7.3.2 |
@@ -280,11 +282,11 @@ NotificationType     BOOKING_REQUESTED | BOOKING_CONFIRMED | BOOKING_REJECTED | 
 **User**: id, email (unique, stored lowercase), passwordHash, name, phone?, roles `Role[]` (default `[USER]`), status, lastLoginAt?, isDemo, timestamps.
 Index: unique(email). *passwordHash is never selected in API responses (explicit `select`).*
 
-**RefreshToken**: id, userId → User (cascade), tokenHash (unique, SHA-256), expiresAt, revokedAt?, replacedById?, userAgent?, createdAt.
-Index: userId. Reuse of a revoked token ⇒ revoke the whole family (stolen-token detection).
+**RefreshToken**: id, userId → User (cascade), tokenHash `Char(64)` (unique, SHA-256 of the token; the token itself is never stored), familyId (uuid shared by every token rotated from one login), expiresAt, revokedAt?, replacedById?, userAgent?, createdAt.
+Index: userId, familyId. Reuse of a revoked token ⇒ revoke the whole family (stolen-token detection). Rotation is a conditional update (`revokedAt IS NULL`) inside a transaction, so two parallel refreshes cannot both succeed.
 
-**Vehicle**: id, userId → User, nickname, make?, model?, batteryCapacityKwh `Decimal(5,1)`, maxAcKw `Decimal(4,1)`, maxDcKw?, connectorTypes `ConnectorType[]`, isDefault, timestamps.
-Check: batteryCapacityKwh 1–250, maxAcKw 0.5–50.
+**Vehicle**: id, userId → User, nickname, make?, model?, batteryCapacityKwh `Decimal(5,1)`, maxAcKw `Decimal(4,1)`, maxDcKw? `Decimal(5,1)`, connectorTypes `ConnectorType[]`, isDefault, timestamps.
+Checks (hand-written SQL in migration `auth_and_vehicles`): batteryCapacityKwh 1–250, maxAcKw 0.5–50, maxDcKw 1–400 or null, at least one connector. Partial unique index `vehicle_one_default_per_user` on (userId) WHERE isDefault. Rule: a user with vehicles always has exactly one default (the first vehicle is the default; `isDefault: false` on update is ignored; deleting the default promotes the oldest remaining vehicle).
 
 **HostProfile**: userId (PK, → User), displayName, bio?, verificationStatus, verificationNote?, verifiedAt?, timestamps.
 
@@ -355,11 +357,14 @@ V2 adds: Payment, PaymentTransaction, (optionally) ChargingSessionEvent, Bookabl
 |---|---|---|---|
 | POST | /auth/register | P | {email, password(≥10 chars), name}. Rate-limited. 201 + tokens |
 | POST | /auth/login | P | Rate-limited (5/min/IP+email). Same error for wrong email or password |
-| POST | /auth/refresh | cookie | Rotates refresh token |
-| POST | /auth/logout | cookie | Revokes refresh token, clears cookie |
+| POST | /auth/refresh | cookie | Rotates refresh token; Origin must be an allowed web origin |
+| POST | /auth/logout | cookie | Revokes the token family, clears cookie; Origin checked. 204 |
 | GET | /auth/me | U | Current user + roles |
+| POST | /auth/password | U + cookie | {currentPassword, newPassword}. Revokes all other sessions, keeps this one. 204. *Lives under /auth (not /users/me/password as first planned) because the refresh cookie is scoped to `Path=/api/v1/auth`, and the server needs it to know which session to keep.* |
 
-**Users & vehicles**: `PATCH /users/me` (U), `POST /users/me/password` (U, requires current password; revokes other sessions), `GET|POST /users/me/vehicles`, `PATCH|DELETE /users/me/vehicles/:id` (O).
+Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SAME_SITE` (default lax), Secure in production or with SameSite=none, 30 days. Access token: HS256 JWT, 15 minutes, held only in memory by the web app.
+
+**Users & vehicles**: `PATCH /users/me` (U; only name and phone, other fields ignored), `GET|POST /users/me/vehicles`, `PATCH|DELETE /users/me/vehicles/:id` (O; another user's vehicle answers 404).
 
 **Hosts**: `POST /hosts/me` (U → adds HOST role), `GET|PATCH /hosts/me` (H), `GET /hosts/:id` (P, public profile + aggregate stats), `GET /hosts/me/chargers` (H), `GET /hosts/me/bookings` (H, filter by status/date), `GET /hosts/me/analytics?from&to` (H).
 
@@ -655,7 +660,8 @@ Run from the repository root unless noted.
 | `npm run dev` | API on http://localhost:4000 **and** web on http://localhost:5173 (Vite proxies `/api` to the API) |
 | `npm run dev -w @ev-share/api` | API only, auto-reload via `node --watch` (reads `apps/api/.env`) |
 | `npm run build` | Production build of the web app (`apps/web/dist`) |
-| `npm run db:migrate -w @ev-share/api` | Create/apply a migration on the dev DB (`prisma migrate dev`) |
+| `npm run db:migrate -w @ev-share/api` | Create/apply a migration on the dev DB (`prisma migrate dev`). **Then run `npm run db:generate -w @ev-share/api`**: Prisma 7 no longer regenerates the client automatically |
+| `npm run db:generate -w @ev-share/api` | Regenerate the Prisma client (`apps/api/src/generated/prisma`, git-ignored) |
 | `npm run db:studio -w @ev-share/api` | Browse the dev DB in Prisma Studio |
 | `npm test` | All unit + integration tests; API tests migrate and use `evshare_test` automatically |
 | `npm run typecheck` · `npm run lint` · `npm run format:check` | Static checks (CI runs all three) |
@@ -664,8 +670,8 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 1 in progress.
-- Completed phases: Phase 1 Foundation (2026-12-17; CI green). Repository: https://github.com/krushnataiwade/ev-share (private).
-- Known bugs: none (no code).
+- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress (Day 2 of the 7-day plan).
+- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
+- Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.

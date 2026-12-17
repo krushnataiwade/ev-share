@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phase 1 (foundation).** The monorepo, the API health check and the landing page work; product features start in Phase 2. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phase 2 done, Phase 3 (hosts and chargers) in progress.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, and a vehicle garage. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -60,8 +60,9 @@ npm install
 psql -U postgres -c "CREATE ROLE evshare LOGIN CREATEDB PASSWORD 'choose-a-password'" \
   -c "CREATE DATABASE evshare OWNER evshare" -c "CREATE DATABASE evshare_test OWNER evshare"
 
-cp apps/api/.env.example apps/api/.env     # put the password into both database URLs
+cp apps/api/.env.example apps/api/.env     # put the password into both database URLs and set JWT_ACCESS_SECRET
 npm run db:migrate -w @ev-share/api         # apply Prisma migrations to the dev database
+npm run db:generate -w @ev-share/api        # regenerate the Prisma client (Prisma 7 does not do it after migrate)
 npm run dev                                 # API on :4000, web on http://localhost:5173
 ```
 
@@ -69,19 +70,22 @@ The web app needs no `.env` in development (Vite proxies `/api` to the API). Dem
 
 ## Environment variables
 
-In use now: `NODE_ENV`, `PORT`, `LOG_LEVEL`, `DATABASE_URL`, `DATABASE_URL_TEST`, `WEB_ORIGIN` (api) and `VITE_API_URL` (web). The others arrive with their phases.
+In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `UPLOAD_DIR`, `GEOCODER_USER_AGENT` and `VITE_MAP_TILE_URL` arrive with their phases. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
 
-| Variable                                      | Where | Purpose                            |
-| --------------------------------------------- | ----- | ---------------------------------- |
-| `DATABASE_URL`                                | api   | PostgreSQL connection string       |
-| `DATABASE_URL_TEST`                           | api   | Separate test database             |
-| `JWT_ACCESS_SECRET`                           | api   | ≥ 32 random bytes                  |
-| `ACCESS_TOKEN_TTL` / `REFRESH_TOKEN_TTL_DAYS` | api   | Token lifetimes (15m / 30)         |
-| `WEB_ORIGIN`                                  | api   | CORS allowlist                     |
-| `UPLOAD_DIR`                                  | api   | Local image storage (dev)          |
-| `GEOCODER_USER_AGENT`                         | api   | Required by Nominatim usage policy |
-| `VITE_API_URL`                                | web   | API base URL                       |
-| `VITE_MAP_TILE_URL`                           | web   | Map tile server (OSM in dev)       |
+| Variable                                              | Where | Purpose                                                                           |
+| ----------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                        | api   | PostgreSQL connection string                                                      |
+| `DATABASE_URL_TEST`                                   | api   | Separate test database                                                            |
+| `JWT_ACCESS_SECRET`                                   | api   | ≥ 32 random bytes                                                                 |
+| `ACCESS_TOKEN_TTL_MINUTES` / `REFRESH_TOKEN_TTL_DAYS` | api   | Token lifetimes (15 / 30)                                                         |
+| `BCRYPT_COST`                                         | api   | Password hashing work factor (12)                                                 |
+| `COOKIE_SAME_SITE`                                    | api   | Refresh-cookie SameSite: `lax`, or `none` when web and API are on different sites |
+| `RATE_LIMIT_ENABLED`                                  | api   | `true` by default; tests turn it off                                              |
+| `WEB_ORIGIN`                                          | api   | CORS allowlist                                                                    |
+| `UPLOAD_DIR`                                          | api   | Local image storage (dev)                                                         |
+| `GEOCODER_USER_AGENT`                                 | api   | Required by Nominatim usage policy                                                |
+| `VITE_API_URL`                                        | web   | API base URL                                                                      |
+| `VITE_MAP_TILE_URL`                                   | web   | Map tile server (OSM in dev)                                                      |
 
 Never commit `.env`. Only `.env.example` is committed.
 
