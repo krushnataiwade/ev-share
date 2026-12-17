@@ -1,5 +1,6 @@
 import { Zap } from 'lucide-react';
 import { Link, Outlet, ScrollRestoration } from 'react-router';
+import { UserMenu } from '@/features/auth/components/UserMenu';
 import { ApiStatus } from '@/features/system/components/ApiStatus';
 
 export function RootLayout() {
@@ -20,6 +21,7 @@ export function RootLayout() {
             </span>
             EV Share
           </Link>
+          <UserMenu />
         </div>
       </header>
 

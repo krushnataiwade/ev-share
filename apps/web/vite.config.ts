@@ -8,6 +8,12 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    // The entry chunk is the framework core (React DOM, React Router, TanStack Query, Radix):
+    // ~520 kB minified / ~165 kB gzip. Feature pages are lazy routes and stay out of it.
+    // Raise this only together with a look at what grew.
+    chunkSizeWarningLimit: 600,
+  },
   server: {
     port: 5173,
     strictPort: true,
