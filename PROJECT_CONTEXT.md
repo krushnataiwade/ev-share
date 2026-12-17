@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 1 — Foundation (in progress)
-**Code status:** No application code exists yet. Stack versions verified and pinned (§4.4).
+**Code status:** Monorepo + shared package + API skeleton (health endpoint, Prisma 7, PostgreSQL) working and tested. Web app not started.
 **Last updated:** 2026-12-17
 
 ---
@@ -176,6 +176,7 @@ Notes:
 1. **TypeScript 7.0 (the native Go port) is the npm "latest", but `typescript-eslint` 8.76 supports only TypeScript < 6.1.** We pin 6.0.3, the last JS-based release, and revisit when typescript-eslint supports 7.
 2. **Prisma's npm "latest" tag points to `8.0.0-rc.43`, a release candidate.** We pin the stable 7.10.1. Prisma 7 needs a `prisma.config.ts`, the `prisma-client` generator with an explicit output path, and a driver adapter (`@prisma/adapter-pg`).
 3. Any packages not listed here are pinned when they are introduced, and this table is updated.
+4. **Security override:** `prisma` 7.10.1's CLI config loader pins `effect@3.20.0` (GHSA-7589-6fvf-x4pw, ReDoS, high). Root `package.json` `overrides` forces the patched `effect@3.22.6` (same major). `npm audit` is clean; `npm ls effect` reports it as "invalid" only because Prisma asks for exactly 3.20.0. Remove the override once Prisma ships a fixed version.
 
 ---
 
@@ -640,7 +641,19 @@ Change from brief: the estimator moves into Phase 4 (pure and needed early), and
 - Every async view has loading, empty and error states; no inert buttons; mobile-first map/list toggle.
 
 ## 19. Development commands
-*Not yet available. Defined in Phase 1.*
+Run from the repository root unless noted.
+
+| Command | What it does |
+|---|---|
+| `npm install` | Install all workspaces (also runs `prisma generate` for the API) |
+| `npm run dev -w @ev-share/api` | API on http://localhost:4000 with auto-reload (reads `apps/api/.env`) |
+| `npm run db:migrate -w @ev-share/api` | Create/apply a migration on the dev DB (`prisma migrate dev`) |
+| `npm run db:studio -w @ev-share/api` | Browse the dev DB in Prisma Studio |
+| `npm test` | All unit + integration tests; API tests migrate and use `evshare_test` automatically |
+| `npm run typecheck` · `npm run lint` · `npm run format:check` | Static checks (CI runs all three) |
+
+Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). Credentials live only in git-ignored `apps/api/.env`.
+Stopping a dev server on Windows: check the port is really free (`Get-NetTCPConnection -LocalPort 4000`); child `node` processes can outlive the terminal task.
 
 ## 20. Current status
 - Phase 0 planning complete and approved (2026-12-17). Phase 1 in progress.

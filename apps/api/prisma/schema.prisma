@@ -1,0 +1,50 @@
+// EV Share database schema. Design reference: PROJECT_CONTEXT.md §6.
+// Conventions: UUID ids, timestamptz everywhere, money as integer paise.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  HOST
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  /// Always stored lowercase (normalised in the service layer).
+  email        String     @unique @db.VarChar(254)
+  /// bcrypt hash. Never selected into API responses.
+  passwordHash String     @db.VarChar(100)
+  name         String     @db.VarChar(100)
+  phone        String?    @db.VarChar(20)
+  roles        Role[]     @default([USER])
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @db.Timestamptz(3)
+  isDemo       Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+
+  configUpdates PlatformConfig[]
+}
+
+/// Business rules changeable without a redeploy (ADR-18). Each key's value is validated by Zod.
+model PlatformConfig {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  updatedById String?  @db.Uuid
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}

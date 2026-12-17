@@ -21,6 +21,9 @@
     "format:check": "prettier --check .",
     "test": "npm run test --workspaces --if-present"
   },
+  "overrides": {
+    "effect": "3.22.6"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",

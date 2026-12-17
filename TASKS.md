@@ -54,15 +54,15 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 - [x] Verify and pin current stable versions (Node LTS, React, Vite, Tailwind, shadcn, Express, Prisma, Vitest, Playwright): recorded in PROJECT_CONTEXT §4.4 (2026-12-17). TypeScript pinned to 6.0.3 and Prisma to 7.10.1 (both "latest" tags are unsuitable; see notes there)
 - [x] Init git repo, `.gitignore`, `.gitattributes`, `.editorconfig`, `.nvmrc`, `.npmrc` (exact versions, strict engines), npm workspaces (`packages/*`, `apps/*`)
 - [x] Root TypeScript base config (TS 6, strict), ESLint 10 flat config + typescript-eslint, Prettier
-- [ ] Local PostgreSQL 18 (native Windows service; Docker Desktop could not be installed, see ADR-20) with `evshare` dev and `evshare_test` databases
-- [ ] API: Express app/server split, Zod env validation, pino logger, requestId, helmet, CORS, error handler, response envelope
-- [ ] Prisma init, first migration (User + PlatformConfig only), Prisma client singleton
-- [ ] `GET /api/v1/health` with DB check, plus integration test
+- [x] Local PostgreSQL 18 (native Windows service; Docker Desktop could not be installed, see ADR-20) with `evshare` dev and `evshare_test` databases, owned by the non-superuser role `evshare` (CREATEDB); `btree_gist` verified installable by that role
+- [x] API: Express app/server split, Zod env validation, pino logger, requestId, helmet, CORS, error handler, response envelope (envelope + error codes live in `@ev-share/shared`)
+- [x] Prisma 7 init (`prisma.config.ts`, `prisma-client` generator, `@prisma/adapter-pg`), first migration `init` (User + PlatformConfig), Prisma client singleton
+- [x] `GET /api/v1/health` with DB check (2 s timeout, 503 when DB down), plus integration tests
 - [x] `packages/shared` skeleton with Vitest wired (first module `money.ts`: paise conversion + ₹ formatting, 7 tests)
 - [ ] Web: Vite + React + TS, Tailwind, shadcn/ui init, React Router, TanStack Query, API client
 - [ ] Design tokens (colours, type, spacing, radius) + base layout + landing page shell
 - [ ] Web shows API health (proves frontend ↔ backend connection)
-- [ ] `.env.example` for api and web
+- [~] `.env.example` for api and web (api done)
 - [ ] GitHub Actions CI: install, typecheck, lint, unit, integration (Postgres service)
 - [ ] Update docs (commands, versions)
 
@@ -148,6 +148,8 @@ Decided 2026-12-17: the project must be finished within one week. The code is bu
 - 2026-12-17 · Phase 1 Tasks 2–3 · `npm install` (146 packages, 0 vulnerabilities) ✅ · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ⚠ blocked by Smart App Control (see Bugs)
 - 2026-12-17 · Phase 1 shared skeleton · after Smart App Control was turned off: `npm test` ✅ 1 file, 7 tests passed (vitest 5.1.2)
 
+- 2026-12-17 · Phase 1 API skeleton · `npm run typecheck` ✅ · `npm run lint` ✅ · `npm run format:check` ✅ · `npm test` ✅ shared 7/7, api 12/12 (env parsing; health against the real `evshare_test` DB; DB-down 503 without leaking the cause; request-id reuse/rejection; 404/400 envelopes; CORS allow/deny; security headers) · manual: `npm run dev -w @ev-share/api` → `GET /api/v1/health` = `200 {"status":"ok","db":"up","version":"0.1.0"}` ✅ · `npm audit` 0 vulnerabilities (after `effect` override)
+
 ## Next step
 1. Owner: run `gh auth login` (Smart App Control off ✅, PostgreSQL 18 service running ✅).
-2. Create the `evshare` / `evshare_test` databases and app role, then the API skeleton (Express, env validation, Prisma 7, health endpoint).
+2. Web app shell (Vite + React + Tailwind + shadcn/ui, router, TanStack Query, API client, design tokens, landing page showing API health), then GitHub Actions CI, then push.
