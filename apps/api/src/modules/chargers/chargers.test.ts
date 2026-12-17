@@ -20,6 +20,14 @@ afterAll(() => prisma.$disconnect());
 
 const exact = { latitude: homeCharger.latitude, longitude: homeCharger.longitude };
 
+/** Every number anywhere in a JSON value, so coordinates are compared as values, not substrings. */
+function numbersIn(value: unknown): number[] {
+  if (typeof value === 'number') return [value];
+  if (Array.isArray(value)) return value.flatMap(numbersIn);
+  if (value && typeof value === 'object') return Object.values(value).flatMap(numbersIn);
+  return [];
+}
+
 describe('POST /chargers', () => {
   it('creates a DRAFT with platform defaults and an approximate public location', async () => {
     const host = await createHost(app);
@@ -134,16 +142,15 @@ describe('GET /chargers/:id (visibility and privacy, ADR-12)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.privateDetails).toBeNull();
     const body = JSON.stringify(res.body);
-    for (const secret of [
-      homeCharger.addressLine,
-      homeCharger.postalCode,
-      homeCharger.accessInstructions,
-      String(exact.latitude),
-      String(exact.longitude),
-      host.email,
-    ]) {
+    for (const secret of [homeCharger.addressLine, homeCharger.accessInstructions, host.email]) {
       expect(body).not.toContain(secret);
     }
+    // Short and all digits: match the whole value, or a random id could contain it by chance.
+    expect(body).not.toContain(JSON.stringify(homeCharger.postalCode));
+    // The approximate point often shares leading digits with the exact one, so compare values.
+    const numbers = numbersIn(res.body);
+    expect(numbers).not.toContain(exact.latitude);
+    expect(numbers).not.toContain(exact.longitude);
     expect(res.body.data.availabilityRules).toHaveLength(5);
   });
 
