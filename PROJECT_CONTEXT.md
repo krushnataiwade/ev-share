@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 API and web built and tested (host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules; hosting dashboard, 4-step charger form with a map pin picker, schedule editor); charger photo upload comes next.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 built and tested: host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules, charger photos (re-encoded, metadata stripped); hosting dashboard, 4-step charger form with a map pin picker, schedule editor, photo manager. Phase 4 (discovery) comes next.
 **Last updated:** 2026-12-17
 
 ---
@@ -129,7 +129,7 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | ADR-12 | **Public listings show approximate location** (random point 100–300 m away, drawn once and stored; redrawn only when the exact location changes, so it can be neither averaged out nor derived from the public id); exact address + access instructions only to users with a CONFIRMED booking | These are people's homes. Same approach as Airbnb. |
 | ADR-13 | Geocoding through a server-side proxy to Nominatim with caching and rate limiting | Complies with Nominatim usage policy (≤1 req/s, identifying User-Agent); hides provider from client. |
 | ADR-14 | Every numeric value that isn't measured carries a provenance label: `SIMULATED`, `ESTIMATED`, `HOST_REPORTED`, `DEMO` | Enforces the "no fake data" rule at the data-model level. |
-| ADR-15 | Images via `StorageService` interface; local disk in dev, Cloudinary before deploy | Avoid external account dependency early; deploy hosts have ephemeral disks. |
+| ADR-15 | Images via `StorageService` interface; local disk in dev, Cloudinary before deploy. Every upload is re-encoded to WebP (max 1600 px, all metadata stripped) with `sharp` | Avoid external account dependency early; deploy hosts have ephemeral disks. Phone photos carry GPS in EXIF, which would reveal a home charger's exact location (ADR-12); re-encoding also means only pixels we produced are served. |
 | ADR-16 | Frontend state: TanStack Query for server state, Zustand only for auth/session UI state | Most "state" is server data; TanStack Query handles caching, refetching and polling. **One added dependency vs brief, justified.** |
 | ADR-17 | Consistent response envelope and error codes (see §7.1) | Predictable client handling; internal errors never leak. |
 | ADR-18 | Configurable business rules in `PlatformConfig` (DB, JSON values, validated by Zod, cached) | Commission, grace periods, weights, thresholds changeable without redeploys; changes audited. |
@@ -164,6 +164,7 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | | pino / pino-http / pino-pretty | 10.4.0 / 11.0.0 / 13.2.0 |
 | | helmet / cors / express-rate-limit / cookie-parser | 9.0.0 / 2.8.6 / 8.7.6 / 1.4.7 |
 | | bcryptjs / jsonwebtoken / @types/jsonwebtoken | 3.0.3 / 9.0.3 / 9.0.10 |
+| | multer / @types/multer / sharp | 2.5.0 / 2.3.0 / 0.35.6 |
 | | @types/cookie-parser | 1.4.10 |
 | | tsx (dev runner) | 4.23.16 |
 | Testing | vitest / @vitest/coverage-v8 | 5.1.2 / 5.1.2 |
@@ -202,7 +203,8 @@ ev-share/
 │   │   │   ├── app.ts                 # express app (no listen) – imported by tests
 │   │   │   ├── server.ts              # listen + start jobs
 │   │   │   ├── config/env.ts          # Zod-validated environment variables
-│   │   │   ├── lib/                   # prisma client, logger (pino), errors, clock, crypto helpers
+│   │   │   ├── lib/                   # prisma client, logger (pino), errors, clock, crypto helpers,
+│   │   │   │                          # images.ts (check + re-encode), storage/ (StorageService, LocalStorage; Cloudinary later)
 │   │   │   ├── middleware/            # auth, requireRole, validate, rateLimit, errorHandler, requestId
 │   │   │   ├── modules/
 │   │   │   │   ├── auth/              # auth.routes.ts, auth.controller.ts, auth.service.ts, auth.test.ts
@@ -211,8 +213,7 @@ ev-share/
 │   │   │   │   ├── reliability/  reviews/  favorites/  notifications/  reports/
 │   │   │   │   ├── analytics/  admin/  config/
 │   │   │   ├── providers/
-│   │   │   │   ├── charging/          # ChargingProvider.ts, SimulatedChargingProvider.ts
-│   │   │   │   └── storage/           # StorageService.ts, LocalStorage.ts (Cloudinary later)
+│   │   │   │   └── charging/          # ChargingProvider.ts, SimulatedChargingProvider.ts
 │   │   │   └── jobs/bookingSweeper.ts
 │   │   └── tests/                     # integration test setup, factories, helpers
 │   └── web/
@@ -375,7 +376,7 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 | GET | /chargers/:id | P | Public fields + approx location + Trust panel; exact address/access only for O, A or user with CONFIRMED/CHECKED_IN booking (booking part arrives in Phase 5). Response has `privateDetails: null` for everyone else. Unpublished chargers answer 404 to all but O/A. An invalid Bearer token answers 401 (no silent downgrade to the public view) |
 | PATCH | /chargers/:id | O/A | Price changes don't affect existing bookings (snapshots). Another host's live charger: 403; another host's unpublished charger: 404 |
 | POST | /chargers/:id/publish · /deactivate | O | DRAFT/INACTIVE → ACTIVE requires ≥1 availability rule (422 otherwise; SUSPENDED: 422; already ACTIVE: 409) and sets hostConfirmedAvailableAt. ACTIVE → INACTIVE; handling of upcoming bookings arrives in Phase 5 |
-| POST | /chargers/:id/images · DELETE /chargers/:id/images/:imageId | O | multer, type/size limits (jpeg/png/webp, ≤5 MB) |
+| POST | /chargers/:id/images · DELETE /chargers/:id/images/:imageId | O | multipart field `images` (up to 8 per request), jpeg/png/webp ≤ 5 MB each, max 8 per charger (422; checked under a row lock); upload: host only, delete: host or admin; both return the charger; files served at `/api/v1/files/…` in development |
 | POST | /chargers/:id/confirm-availability | O | Sets hostConfirmedAvailableAt = now |
 
 **Availability**: `GET /chargers/:id/availability?from&to` (P, computed free slots, max 14 days), `PUT /chargers/:id/availability-rules` (O, replace weekly set; built in Phase 3 because publishing needs it; an ACTIVE charger must keep ≥ 1 window), `POST /chargers/:id/blocks` (O, rejected if overlapping an active booking), `DELETE /chargers/:id/blocks/:blockId` (O).
@@ -576,7 +577,7 @@ Hosts get a reminder notification when their listing drops to NOT_RECENTLY_CONFI
 - **Validation:** Zod on every body/query/param; unknown keys stripped; numeric bounds; string length limits.
 - **Rate limiting:** express-rate-limit. Auth 5/min per IP+email, geocode 30/min/IP, global 300/15 min/IP.
 - **Headers/CORS:** helmet; CORS allowlist from env (`WEB_ORIGIN`), credentials true.
-- **Uploads:** MIME sniffing + extension allowlist, 5 MB limit, randomised filenames, stored outside the code directory, served with `Content-Type` set and `X-Content-Type-Options: nosniff`.
+- **Uploads:** MIME sniffing + extension allowlist, 5 MB limit (413), 40-megapixel decode limit, re-encoded to WebP with all metadata (EXIF/GPS, XMP, ICC) removed, randomised filenames, stored outside the code directory (`UPLOAD_DIR`), served with `Content-Type` set, `X-Content-Type-Options: nosniff` and long-term immutable caching.
 - **Data exposure:** exact address/access instructions gated (ADR-12); phone numbers never public; errors never leak stack traces or Prisma messages.
 - **Injection:** Prisma parameterisation; `$queryRaw` only with tagged templates (never `$queryRawUnsafe`).
 - **Audit:** all admin mutations → AdminAuditLog with before/after.
@@ -670,8 +671,8 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress: API and web done 2026-12-18; image upload next.
-- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
+- Phase 0 planning complete and approved (2026-12-17). Phase 4 (discovery) next.
+- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.

@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phase 2 done, Phase 3 (hosts and chargers) in progress.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, and hosting (become a host, add and edit a charger with a map pin, weekly schedule, publish or hide it; photos come next). Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phases 1–3 done; Phase 4 (finding chargers) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, and hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it). Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -70,7 +70,7 @@ The web app needs no `.env` in development (Vite proxies `/api` to the API). Dem
 
 ## Environment variables
 
-In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the charger pin map. `UPLOAD_DIR` and `GEOCODER_USER_AGENT` arrive with their phases. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
+In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the charger pin map, and `UPLOAD_DIR` (api, default `uploads`) for charger photos in development. `GEOCODER_USER_AGENT` arrives with its phase. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
 
 | Variable                                              | Where | Purpose                                                                           |
 | ----------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
