@@ -24,3 +24,13 @@ export const optionalText = (max: number) =>
     .transform((value) => (value === '' ? null : value))
     .nullable()
     .optional();
+
+/** One decimal place, matching the database columns (Decimal(x,1)). */
+export const oneDecimal = (label: string, min: number, max: number) =>
+  z
+    .number({ error: `Enter the ${label}` })
+    .min(min, `${label[0]?.toUpperCase()}${label.slice(1)} must be at least ${min}`)
+    .max(max, `${label[0]?.toUpperCase()}${label.slice(1)} must be at most ${max}`)
+    .refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9, {
+      error: 'Use at most one decimal place',
+    });

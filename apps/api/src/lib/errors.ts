@@ -34,3 +34,11 @@ export const conflict = (message: string) => new AppError(409, 'CONFLICT', messa
 
 export const serviceUnavailable = (message: string, details?: unknown) =>
   new AppError(503, 'SERVICE_UNAVAILABLE', message, details);
+
+/** The request is valid but breaks a business rule (e.g. publishing without availability). */
+export const businessRule = (message: string, details?: unknown) =>
+  new AppError(422, 'BUSINESS_RULE_VIOLATION', message, details);
+
+/** The resource is not in a state that allows this action (e.g. publishing an active charger). */
+export const invalidTransition = (message: string) =>
+  new AppError(409, 'INVALID_STATE_TRANSITION', message);

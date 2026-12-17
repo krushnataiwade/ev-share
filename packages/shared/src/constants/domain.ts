@@ -52,3 +52,69 @@ export const CONNECTORS: Record<ConnectorType, ConnectorInfo> = {
     description: 'Household socket for portable 2W/3W/car chargers',
   },
 };
+
+export const CHARGER_TYPES = ['AC', 'DC'] as const;
+export type ChargerType = (typeof CHARGER_TYPES)[number];
+
+export const PRICING_MODELS = ['PER_HOUR', 'PER_KWH'] as const;
+export type PricingModel = (typeof PRICING_MODELS)[number];
+
+/** INSTANT confirms a booking at once; REQUEST waits for the host to approve. */
+export const BOOKING_MODES = ['INSTANT', 'REQUEST'] as const;
+export type BookingMode = (typeof BOOKING_MODES)[number];
+
+export const CHARGER_STATUSES = ['DRAFT', 'ACTIVE', 'INACTIVE', 'SUSPENDED'] as const;
+export type ChargerStatus = (typeof CHARGER_STATUSES)[number];
+
+export const VERIFICATION_STATUSES = ['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
+/** Whether a connector can be offered on an AC or a DC charger. */
+export function connectorSupports(connector: ConnectorType, chargerType: ChargerType): boolean {
+  const current = CONNECTORS[connector].current;
+  return current === 'AC/DC' || current === chargerType;
+}
+
+export const AMENITIES = [
+  'COVERED_PARKING',
+  'OPEN_PARKING',
+  'RESTROOM',
+  'DRINKING_WATER',
+  'SEATING',
+  'WIFI',
+  'FOOD_NEARBY',
+  'CCTV',
+  'SECURITY_GUARD',
+  'WHEELCHAIR_ACCESSIBLE',
+] as const;
+export type Amenity = (typeof AMENITIES)[number];
+
+export const AMENITY_LABELS: Record<Amenity, string> = {
+  COVERED_PARKING: 'Covered parking',
+  OPEN_PARKING: 'Open parking',
+  RESTROOM: 'Restroom',
+  DRINKING_WATER: 'Drinking water',
+  SEATING: 'Seating',
+  WIFI: 'Wi-Fi',
+  FOOD_NEARBY: 'Food nearby',
+  CCTV: 'CCTV',
+  SECURITY_GUARD: 'Security guard',
+  WHEELCHAIR_ACCESSIBLE: 'Wheelchair accessible',
+};
+
+/** Day 0 is Sunday, matching JavaScript's `Date#getDay()`. */
+export const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+/** Booking and availability times snap to this grid (PROJECT_CONTEXT §8.2). */
+export const SLOT_MINUTES = 30;
+/** Platform limits on one booking; a charger may only tighten them. */
+export const MIN_BOOKING_MINUTES = 30;
+export const MAX_BOOKING_MINUTES = 480;

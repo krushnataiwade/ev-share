@@ -8,7 +8,9 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { authRouter } from './modules/auth/auth.routes';
+import { chargersRouter } from './modules/chargers/chargers.routes';
 import { healthRouter } from './modules/health/health.routes';
+import { hostsRouter } from './modules/hosts/hosts.routes';
 import { usersRouter } from './modules/users/users.routes';
 
 export interface AppDependencies {
@@ -41,6 +43,8 @@ export function createApp({
   api.use(limiters.global);
   api.use(authRouter(limiters));
   api.use(usersRouter());
+  api.use(hostsRouter());
+  api.use(chargersRouter());
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

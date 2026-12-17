@@ -3,10 +3,14 @@ import type { Request, RequestHandler } from 'express';
 import { forbidden, unauthenticated } from '../lib/errors';
 import { type AccessClaims, verifyAccessToken } from '../lib/tokens';
 
+const bearerToken = (req: Request) => {
+  const header = req.headers.authorization;
+  return header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : undefined;
+};
+
 /** Requires `Authorization: Bearer <access token>`; sets `req.auth`. */
 export const requireAuth: RequestHandler = (req, _res, next) => {
-  const header = req.headers.authorization;
-  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : undefined;
+  const token = bearerToken(req);
   const claims = token ? verifyAccessToken(token) : null;
   if (!claims) {
     next(unauthenticated());
@@ -14,6 +18,19 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   }
   req.auth = claims;
   next();
+};
+
+/**
+ * For public endpoints that show more to some viewers (e.g. a charger's owner). No header:
+ * anonymous. A header with an invalid or expired token: 401, so the client refreshes and
+ * retries instead of silently getting the public view.
+ */
+export const optionalAuth: RequestHandler = (req, res, next) => {
+  if (req.headers.authorization === undefined) {
+    next();
+    return;
+  }
+  requireAuth(req, res, next);
 };
 
 /** Must come after `requireAuth`. Passes if the user has at least one of the roles. */

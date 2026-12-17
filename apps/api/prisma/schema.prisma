@@ -34,6 +34,36 @@ enum ConnectorType {
   DOMESTIC_15A_SOCKET
 }
 
+enum ChargerType {
+  AC
+  DC
+}
+
+enum PricingModel {
+  PER_HOUR
+  PER_KWH
+}
+
+/// INSTANT confirms bookings at once; REQUEST waits for host approval.
+enum BookingMode {
+  INSTANT
+  REQUEST
+}
+
+enum ChargerStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   /// Always stored lowercase (normalised in the service layer).
@@ -52,6 +82,8 @@ model User {
   configUpdates PlatformConfig[]
   refreshTokens RefreshToken[]
   vehicles      Vehicle[]
+  hostProfile   HostProfile?
+  chargers      Charger[]
 }
 
 /// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
@@ -88,6 +120,92 @@ model Vehicle {
   updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+/// Created when a user becomes a host (adds the HOST role).
+model HostProfile {
+  userId             String             @id @db.Uuid
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName        String             @db.VarChar(60)
+  bio                String?            @db.VarChar(500)
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verificationNote   String?            @db.VarChar(500)
+  verifiedAt         DateTime?          @db.Timestamptz(3)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
+}
+
+/// A shared charger. Exact location, street address and access instructions are private
+/// (ADR-12); the public sees approxLatitude/approxLongitude, 100–300 m away.
+model Charger {
+  id                       String             @id @default(uuid()) @db.Uuid
+  hostId                   String             @db.Uuid
+  host                     User               @relation(fields: [hostId], references: [id], onDelete: Restrict)
+  title                    String             @db.VarChar(80)
+  description              String             @db.VarChar(2000)
+  addressLine              String             @db.VarChar(200)
+  locality                 String             @db.VarChar(100)
+  city                     String             @db.VarChar(100)
+  state                    String             @db.VarChar(100)
+  postalCode               String             @db.VarChar(10)
+  latitude                 Decimal            @db.Decimal(9, 6)
+  longitude                Decimal            @db.Decimal(9, 6)
+  approxLatitude           Decimal            @db.Decimal(9, 6)
+  approxLongitude          Decimal            @db.Decimal(9, 6)
+  timezone                 String             @default("Asia/Kolkata") @db.VarChar(64)
+  chargerType              ChargerType
+  powerKw                  Decimal            @db.Decimal(5, 1)
+  connectorTypes           ConnectorType[]
+  pricingModel             PricingModel
+  /// Paise per hour or per kWh (see pricingModel).
+  priceAmount              Int
+  currency                 String             @default("INR") @db.Char(3)
+  bookingMode              BookingMode        @default(REQUEST)
+  minBookingMinutes        Int                @default(30)
+  maxBookingMinutes        Int                @default(480)
+  amenities                String[]           @default([])
+  accessInstructions       String?            @db.VarChar(1000)
+  safetyInstructions       String?            @db.VarChar(1000)
+  status                   ChargerStatus      @default(DRAFT)
+  verificationStatus       VerificationStatus @default(UNVERIFIED)
+  hostConfirmedAvailableAt DateTime?          @db.Timestamptz(3)
+  isDemo                   Boolean            @default(false)
+  createdAt                DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime           @updatedAt @db.Timestamptz(3)
+
+  images            ChargerImage[]
+  availabilityRules AvailabilityRule[]
+
+  @@index([status])
+  @@index([latitude, longitude])
+  @@index([hostId])
+  @@index([connectorTypes], type: Gin)
+}
+
+/// At most 8 per charger (service rule).
+model ChargerImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  chargerId  String   @db.Uuid
+  charger    Charger  @relation(fields: [chargerId], references: [id], onDelete: Cascade)
+  url        String   @db.VarChar(500)
+  storageKey String   @db.VarChar(300)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([chargerId, sortOrder])
+}
+
+/// Weekly recurring window in the charger's local time. Day 0 = Sunday.
+/// Overnight windows are stored as two rules.
+model AvailabilityRule {
+  id          String  @id @default(uuid()) @db.Uuid
+  chargerId   String  @db.Uuid
+  charger     Charger @relation(fields: [chargerId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int     @db.SmallInt
+  startMinute Int     @db.SmallInt
+  endMinute   Int     @db.SmallInt
+
+  @@index([chargerId, dayOfWeek])
 }
 
 /// Business rules changeable without a redeploy (ADR-18). Each key's value is validated by Zod.
