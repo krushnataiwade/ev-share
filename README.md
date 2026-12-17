@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phase 2 done, Phase 3 (hosts and chargers) in progress.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, and a vehicle garage. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phase 2 done, Phase 3 (hosts and chargers) in progress.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, and the host/charger API (listings, weekly schedules, publishing; screens come next). Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 

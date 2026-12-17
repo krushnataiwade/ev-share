@@ -78,12 +78,12 @@ Exit criteria met: register → account → add vehicle → reload (session rest
 - [x] Tests: auth flows, token rotation/reuse, authorization matrix, validation errors (API 52); web client refresh/single-flight, guards, login form (web 32)
 
 ## Phase 3 — Host & Charger Management
-- [ ] Schema: HostProfile, Charger, ChargerImage, AvailabilityRule (table only)
-- [ ] Become host; host profile
-- [ ] Charger CRUD (DRAFT → publish rules), deactivate, approximate-location generation
-- [ ] StorageService + local image upload (limits, validation)
-- [ ] Web: My chargers, Add/Edit charger (multi-step form, map pin picker), images
-- [ ] Tests: ownership, publish validation, upload limits, private field gating
+- [x] Schema: HostProfile, Charger, ChargerImage, AvailabilityRule; migration `hosts_and_chargers` with checks and the no-overlap exclusion constraint (`btree_gist` enabled)
+- [x] Become host (role arrives with the next session refresh); host profile; public host page; `GET /hosts/me/chargers`
+- [x] Charger create/read/update (merged re-validation), weekly availability rules (`PUT`, needed for publishing), publish / deactivate / confirm availability, approximate location (shared `domain/geo.ts`: random 100–300 m, stored)
+- [ ] StorageService + local image upload (limits, validation): moved to Day 3, next to the charger UI
+- [ ] Web: become host, My chargers, Add/Edit charger (multi-step form, map pin picker), schedule editor, images
+- [~] Tests: ownership, publish validation, private field gating, DB constraints ✅ (API 78, shared 44); upload limits pending
 
 ## Phase 4 — Discovery + Estimator
 - [ ] `domain/estimator` + unit tests (incl. worked example from PROJECT_CONTEXT §9)
@@ -159,6 +159,8 @@ Exit criteria met: register → account → add vehicle → reload (session rest
 - 2026-12-17 · Phase 1 CI on GitHub · run 50124826633 ✅ 51 s: typecheck, lint, format, tests (shared 7/7, api 12/12 against postgres:18.7, web 9/9), build
 - 2026-12-18 · Phase 2 API · migration `auth_and_vehicles` applied; `prisma migrate diff` against the schema is empty (hand-written checks and partial index are kept) · typecheck ✅ · lint ✅ · format ✅ · `npm test` ✅ shared 25/25, api 50/50, web 9/9 · `npm audit` 0 vulnerabilities · commit ae1c848, CI run 50127965425 ✅ 78 s
 - 2026-12-18 · Phase 2 web · typecheck ✅ · lint ✅ · format ✅ · `npm test` ✅ shared 25/25, api 52/52, web 32/32 (109 total) · `npm run build` ✅ no warnings (entry 163 kB gzip; account page 7.7 kB and form libraries 43 kB load on demand) · manual end-to-end in headless Edge, desktop 1280 px and phone 390 px, 11/11 checks ✅: visitor header, register validation, register → /account, vehicle validation, add vehicle (first is Default), reload keeps the session, refresh cookie unreadable from JS, sign out → home, signed-out /account → /login?next=%2Faccount, wrong password banner with reference id, sign in → back to /account, no horizontal scroll at 390 px, no console errors or warnings
+- 2026-12-18 · Phase 2 CI · run 50131108984 ✅ 56 s (commits 2a52fe8, 43e4a35, 8ad4f69)
+- 2026-12-18 · Phase 3 API · migration `hosts_and_chargers` applied, drift check empty · typecheck ✅ · lint ✅ · format ✅ · `npm test` ✅ shared 44/44 (geo: haversine vs known Pune–Mumbai distance, offsets always 100–300 m; charger and schedule schemas), api 78/78 (become-host role flow via refresh, public host page, create defaults, field-path errors, mass-assignment ignored, draft visibility, no private detail in public JSON, 401 on bad token, publish rules, schedule replace/overlap, deactivate/republish, suspended never publishes, merged update re-validation, approximate point redrawn only on move, ownership 403/404, admin edit, DB checks and exclusion constraint), web 32/32 · build ✅ · `npm audit` 0 vulnerabilities
 
 ## Next step
-Day 2 (continued): Phase 3 API: HostProfile + Charger + ChargerImage + AvailabilityRule schema, become-host, charger CRUD with DRAFT → publish rules, approximate-location generation, ownership/private-field tests. Charger UI follows on Day 3.
+Day 3: Phase 3 web (become host, My chargers, multi-step Add/Edit charger with Leaflet pin picker, weekly schedule editor, publish), image upload (StorageService, multer, local disk), then Phase 4 (estimator, search API, geocode proxy, map/list discovery, charger detail).

@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 (hosts and chargers) is next.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 API built and tested (host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules); its web screens come next.
 **Last updated:** 2026-12-17
 
 ---
@@ -126,7 +126,7 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | ADR-09 | Booking state machine as a pure module + conditional `UPDATE ... WHERE status = expected` | Prevents races (e.g., sweeper marks NO_SHOW while user checks in). |
 | ADR-10 | Time-based transitions via **lazy evaluation on read + 1-minute in-process sweeper** | Free hosting tiers sleep; lazy evaluation keeps states correct even if the sweeper didn't run. |
 | ADR-11 | Charging via a `ChargingProvider` interface; only `SimulatedChargingProvider` exists | Hardware (OCPP) can be added later without touching booking logic. `mode` is stored on every session. |
-| ADR-12 | **Public listings show approximate location** (~300 m deterministic offset); exact address + access instructions only to users with a CONFIRMED booking | These are people's homes. Same approach as Airbnb. |
+| ADR-12 | **Public listings show approximate location** (random point 100–300 m away, drawn once and stored; redrawn only when the exact location changes, so it can be neither averaged out nor derived from the public id); exact address + access instructions only to users with a CONFIRMED booking | These are people's homes. Same approach as Airbnb. |
 | ADR-13 | Geocoding through a server-side proxy to Nominatim with caching and rate limiting | Complies with Nominatim usage policy (≤1 req/s, identifying User-Agent); hides provider from client. |
 | ADR-14 | Every numeric value that isn't measured carries a provenance label: `SIMULATED`, `ESTIMATED`, `HOST_REPORTED`, `DEMO` | Enforces the "no fake data" rule at the data-model level. |
 | ADR-15 | Images via `StorageService` interface; local disk in dev, Cloudinary before deploy | Avoid external account dependency early; deploy hosts have ephemeral disks. |
@@ -292,11 +292,11 @@ Checks (hand-written SQL in migration `auth_and_vehicles`): batteryCapacityKwh 1
 
 **Charger**: id, hostId → User, title (5–80), description, addressLine, locality, city, state, postalCode, latitude/longitude `Decimal(9,6)` (exact, private), approxLatitude/approxLongitude (public), timezone (default `Asia/Kolkata`), chargerType, powerKw `Decimal(5,1)`, connectorTypes `ConnectorType[]`, pricingModel, priceAmount (paise per hour or per kWh), currency (`INR`), bookingMode, minBookingMinutes (default 30), maxBookingMinutes (default 480), amenities `String[]`, accessInstructions (private), safetyInstructions, status, verificationStatus, hostConfirmedAvailableAt?, isDemo, timestamps.
 Indexes: (status), (latitude, longitude), (hostId), GIN(connectorTypes).
-Checks: lat −90..90, lng −180..180, powerKw > 0, priceAmount ≥ 0.
+Built in migration `hosts_and_chargers` (2026-12-18). Hand-written checks: coordinate ranges (exact and approximate), powerKw > 0, priceAmount ≥ 0, 0 < minBookingMinutes ≤ maxBookingMinutes, at least one connector, 3-letter currency code. API rules on top (shared `createChargerSchema`): connectors must suit the charger type (GB/T fits both), AC ≤ 50 kW, booking lengths 30–480 min on the 30-min grid, 6-digit PIN code, price ≤ ₹1,000 in whole paise. Updates are merged into the stored charger and re-validated as a whole. Hosts cannot set status, verification, approximate location, owner or isDemo.
 
 **ChargerImage**: id, chargerId → Charger (cascade), url, storageKey, sortOrder, createdAt. Max 8 per charger (service rule).
 
-**AvailabilityRule** (weekly recurring, charger-local time): id, chargerId → Charger (cascade), dayOfWeek 0–6, startMinute 0–1439, endMinute 1–1440. Check start < end. Index (chargerId, dayOfWeek). Overnight windows are stored as two rules.
+**AvailabilityRule** (weekly recurring, charger-local time): id, chargerId → Charger (cascade), dayOfWeek 0–6, startMinute 0–1439, endMinute 1–1440. Check start < end. Index (chargerId, dayOfWeek). Overnight windows are stored as two rules. Day 0 = Sunday; times on the 30-min grid (API). Exclusion constraint `availability_rule_no_overlap` (GiST with `btree_gist`): windows of one charger on the same day never overlap; touching is allowed.
 
 **AvailabilityBlock**: id, chargerId → Charger, startAt, endAt, reason?, createdAt. Check start < end. Index (chargerId, startAt).
 
@@ -366,19 +366,19 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 
 **Users & vehicles**: `PATCH /users/me` (U; only name and phone, other fields ignored), `GET|POST /users/me/vehicles`, `PATCH|DELETE /users/me/vehicles/:id` (O; another user's vehicle answers 404).
 
-**Hosts**: `POST /hosts/me` (U → adds HOST role), `GET|PATCH /hosts/me` (H), `GET /hosts/:id` (P, public profile + aggregate stats), `GET /hosts/me/chargers` (H), `GET /hosts/me/bookings` (H, filter by status/date), `GET /hosts/me/analytics?from&to` (H).
+**Hosts**: `POST /hosts/me` (U → adds HOST role, creates the profile; 201, 409 if already a host. The current access token keeps the old roles until the client refreshes its session, which re-reads them), `GET|PATCH /hosts/me` (H), `GET /hosts/:id` (P, public profile + aggregate stats), `GET /hosts/me/chargers` (H), `GET /hosts/me/bookings` (H, filter by status/date), `GET /hosts/me/analytics?from&to` (H).
 
 **Chargers**
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | /chargers | H | Creates DRAFT |
-| GET | /chargers/:id | P | Public fields + approx location + Trust panel; exact address/access only for O, A or user with CONFIRMED/CHECKED_IN booking |
-| PATCH | /chargers/:id | O/A | Price changes don't affect existing bookings (snapshots) |
-| POST | /chargers/:id/publish · /deactivate | O | DRAFT/INACTIVE → ACTIVE requires ≥1 availability rule and complete fields |
+| GET | /chargers/:id | P | Public fields + approx location + Trust panel; exact address/access only for O, A or user with CONFIRMED/CHECKED_IN booking (booking part arrives in Phase 5). Response has `privateDetails: null` for everyone else. Unpublished chargers answer 404 to all but O/A. An invalid Bearer token answers 401 (no silent downgrade to the public view) |
+| PATCH | /chargers/:id | O/A | Price changes don't affect existing bookings (snapshots). Another host's live charger: 403; another host's unpublished charger: 404 |
+| POST | /chargers/:id/publish · /deactivate | O | DRAFT/INACTIVE → ACTIVE requires ≥1 availability rule (422 otherwise; SUSPENDED: 422; already ACTIVE: 409) and sets hostConfirmedAvailableAt. ACTIVE → INACTIVE; handling of upcoming bookings arrives in Phase 5 |
 | POST | /chargers/:id/images · DELETE /chargers/:id/images/:imageId | O | multer, type/size limits (jpeg/png/webp, ≤5 MB) |
 | POST | /chargers/:id/confirm-availability | O | Sets hostConfirmedAvailableAt = now |
 
-**Availability**: `GET /chargers/:id/availability?from&to` (P, computed free slots, max 14 days), `PUT /chargers/:id/availability-rules` (O, replace weekly set), `POST /chargers/:id/blocks` (O, rejected if overlapping an active booking), `DELETE /chargers/:id/blocks/:blockId` (O).
+**Availability**: `GET /chargers/:id/availability?from&to` (P, computed free slots, max 14 days), `PUT /chargers/:id/availability-rules` (O, replace weekly set; built in Phase 3 because publishing needs it; an ACTIVE charger must keep ≥ 1 window), `POST /chargers/:id/blocks` (O, rejected if overlapping an active booking), `DELETE /chargers/:id/blocks/:blockId` (O).
 
 **Search & geocoding**: `GET /chargers/search?lat&lng&radiusKm(≤50)&connector&minPowerKw&maxPrice&minRating&minReliability&from&to&sort=distance|price|rating|reliability&page&limit` (P), `GET /geocode?q=` (P, proxied, cached, rate-limited).
 
@@ -670,7 +670,7 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress (Day 2 of the 7-day plan).
+- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress: API done 2026-12-18, web and image upload on Day 3.
 - Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
