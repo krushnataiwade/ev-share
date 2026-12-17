@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 API built and tested (host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules); its web screens come next.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 API and web built and tested (host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules; hosting dashboard, 4-step charger form with a map pin picker, schedule editor); charger photo upload comes next.
 **Last updated:** 2026-12-17
 
 ---
@@ -670,7 +670,7 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress: API done 2026-12-18, web and image upload on Day 3.
+- Phase 0 planning complete and approved (2026-12-17). Phase 3 in progress: API and web done 2026-12-18; image upload next.
 - Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
