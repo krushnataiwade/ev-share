@@ -85,9 +85,14 @@ function VehicleItem({ vehicle }: { vehicle: VehicleDto }) {
       <VehicleSummary vehicle={vehicle} />
       <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Edit ${vehicle.nickname}`}
+            onClick={() => setEditing(true)}
+          >
             <Pencil aria-hidden="true" />
-            Edit<span className="sr-only"> {vehicle.nickname}</span>
+            Edit
           </Button>
           {confirmingDelete ? (
             <>
@@ -105,9 +110,14 @@ function VehicleItem({ vehicle }: { vehicle: VehicleDto }) {
               </Button>
             </>
           ) : (
-            <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(true)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Delete ${vehicle.nickname}`}
+              onClick={() => setConfirmingDelete(true)}
+            >
               <Trash2 aria-hidden="true" />
-              Delete<span className="sr-only"> {vehicle.nickname}</span>
+              Delete
             </Button>
           )}
         </div>
