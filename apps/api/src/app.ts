@@ -3,18 +3,22 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
+import { type Clock, systemClock } from './lib/clock';
 import { prisma } from './lib/prisma';
 import { localStorage } from './lib/storage';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { authRouter } from './modules/auth/auth.routes';
+import { availabilityRouter } from './modules/availability/availability.routes';
+import { bookingsRouter } from './modules/bookings/bookings.routes';
 import { chargersRouter } from './modules/chargers/chargers.routes';
 import { estimatesRouter } from './modules/estimates/estimates.routes';
 import { createNominatimGeocoder, type Geocoder } from './modules/geocode/geocoder';
 import { geocodeRouter } from './modules/geocode/geocode.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { hostsRouter } from './modules/hosts/hosts.routes';
+import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { searchRouter } from './modules/search/search.routes';
 import { usersRouter } from './modules/users/users.routes';
 
@@ -25,6 +29,8 @@ export interface AppDependencies {
   rateLimitEnabled?: boolean;
   /** Address search provider. Tests pass a fake so they never call Nominatim. */
   geocoder?: Geocoder;
+  /** The current time for booking rules. Tests pass a clock they can move. */
+  clock?: Clock;
 }
 
 /**
@@ -38,6 +44,7 @@ export function createApp({
     userAgent: env.GEOCODER_USER_AGENT,
     baseUrl: env.GEOCODER_URL,
   }),
+  clock = systemClock,
 }: AppDependencies = {}): Express {
   const app = express();
   const limiters = createRateLimiters(rateLimitEnabled);
@@ -70,6 +77,9 @@ export function createApp({
   api.use(hostsRouter());
   api.use(searchRouter()); // before chargersRouter: /chargers/search is not a charger id
   api.use(chargersRouter());
+  api.use(availabilityRouter(clock));
+  api.use(bookingsRouter(clock));
+  api.use(notificationsRouter());
   api.use(estimatesRouter());
   api.use(geocodeRouter(geocoder, limiters.geocode));
   app.use('/api/v1', api);

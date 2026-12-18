@@ -1,9 +1,12 @@
 import { createApp } from './app';
 import { env } from './config/env';
+import { systemClock } from './lib/clock';
 import { logger } from './lib/logger';
 import { prisma } from './lib/prisma';
+import { startBookingSweeper } from './modules/bookings/sweeper';
 
 const app = createApp();
+const stopSweeper = startBookingSweeper(systemClock);
 
 const server = app.listen(env.PORT, (error?: Error) => {
   if (error) {
@@ -16,6 +19,7 @@ const server = app.listen(env.PORT, (error?: Error) => {
 /** Stop accepting requests, let in-flight ones finish, then close the DB pool. */
 function shutdown(signal: NodeJS.Signals): void {
   logger.info(`${signal} received, shutting down`);
+  stopSweeper();
   server.close(() => {
     prisma
       .$disconnect()

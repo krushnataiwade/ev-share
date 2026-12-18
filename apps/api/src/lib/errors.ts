@@ -42,3 +42,10 @@ export const businessRule = (message: string, details?: unknown) =>
 /** The resource is not in a state that allows this action (e.g. publishing an active charger). */
 export const invalidTransition = (message: string) =>
   new AppError(409, 'INVALID_STATE_TRANSITION', message);
+
+/** The time is taken (another booking or a host block). */
+export const slotUnavailable = (message: string) => new AppError(409, 'SLOT_UNAVAILABLE', message);
+
+/** Several field problems at once, in the same `details` shape as Zod errors. */
+export const fieldErrors = (message: string, problems: { path: string; message: string }[]) =>
+  new AppError(400, 'VALIDATION_ERROR', message, problems);

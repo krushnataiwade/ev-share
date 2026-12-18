@@ -1,7 +1,7 @@
 import type { ApiFailure, ErrorCode } from '@ev-share/shared';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { ZodError } from 'zod';
-import { Prisma } from '../generated/prisma/client';
+import { isExclusionViolation, isUniqueViolation } from '../lib/dbErrors';
 import { AppError, notFound } from '../lib/errors';
 
 /** Unknown routes become a 404 in the standard envelope. */
@@ -49,11 +49,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     status = 413;
     code = 'PAYLOAD_TOO_LARGE';
     message = 'The request body is too large.';
-  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+  } else if (isUniqueViolation(err)) {
     // A unique constraint caught a conflict a service did not anticipate (e.g. a race).
     status = 409;
     code = 'CONFLICT';
     message = 'This conflicts with existing data. Please refresh and try again.';
+  } else if (isExclusionViolation(err)) {
+    // Safety net: services map booking overlaps themselves, with a friendlier message.
+    status = 409;
+    code = 'SLOT_UNAVAILABLE';
+    message = 'This time is no longer free. Please choose another slot.';
   }
 
   if (status >= 500) {

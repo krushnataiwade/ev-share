@@ -146,7 +146,10 @@ export async function publishCharger(id: string, viewer: Viewer): Promise<Charge
   return toChargerDto((await load(id)) ?? row, { includePrivate: true });
 }
 
-/** ACTIVE → INACTIVE (hidden from search). Phase 5 adds handling of upcoming bookings. */
+/**
+ * ACTIVE → INACTIVE: hidden from search and closed to new bookings. Existing bookings stand;
+ * the host cancels any they cannot honour, one by one, so each cancellation is attributed.
+ */
 export async function deactivateCharger(id: string, viewer: Viewer): Promise<ChargerDto> {
   const row = await loadForOwner(id, viewer, { allowAdmin: false });
   if (row.status !== 'ACTIVE')
