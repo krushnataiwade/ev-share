@@ -2,6 +2,7 @@ import { type ActorType, type BookingStatus, canTransition, dueTransition } from
 import type { Prisma } from '../../generated/prisma/client';
 import { AppError, invalidTransition } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
+import { endActiveSession } from '../sessions/sessions.service';
 import { BOOKING_INCLUDE, type BookingRow, noticeContext } from './booking.mapper';
 import { type Notice, notices } from './notices';
 import { policyOf } from './policy';
@@ -13,6 +14,8 @@ export interface TransitionInput {
   note?: string | null;
   data?: Prisma.BookingUpdateManyMutationInput;
   notify: Notice[];
+  /** More writes that must commit with the transition (e.g. ending the charging session). */
+  after?: (tx: Prisma.TransactionClient) => Promise<void>;
 }
 
 const STATUS_WORDS: Record<BookingStatus, string> = {
@@ -36,7 +39,7 @@ export const statusConflict = (status: BookingStatus) =>
  */
 export async function applyTransition(
   tx: Prisma.TransactionClient,
-  { booking, to, actor, note = null, data = {}, notify }: TransitionInput,
+  { booking, to, actor, note = null, data = {}, notify, after }: TransitionInput,
 ): Promise<void> {
   if (!canTransition(booking.status, to)) throw statusConflict(booking.status);
   const { count } = await tx.booking.updateMany({
@@ -55,6 +58,7 @@ export async function applyTransition(
     },
   });
   if (notify.length > 0) await tx.notification.createMany({ data: notify });
+  if (after) await after(tx);
 }
 
 export const transition = (input: TransitionInput) =>
@@ -107,6 +111,11 @@ export async function settleDueBookings(
         actor: { type: 'SYSTEM' },
         data: to === 'COMPLETED' ? { completedAt: booking.endAt } : {},
         notify: DUE_NOTICES[to](noticeContext(booking)),
+        // Charging stops with the booking (§8.2 auto-complete).
+        after:
+          to === 'COMPLETED'
+            ? (tx) => endActiveSession(tx, booking, booking.endAt, 'BOOKING_ENDED')
+            : undefined,
       });
       changed++;
     } catch (err) {

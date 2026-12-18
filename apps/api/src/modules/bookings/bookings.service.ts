@@ -38,6 +38,7 @@ import {
 } from './booking.mapper';
 import { settleDueBookings, statusConflict, transition } from './lifecycle';
 import { notices } from './notices';
+import { settleFinishedSession } from '../sessions/sessions.service';
 import { getBookingPolicy, policyOf } from './policy';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -61,17 +62,22 @@ function roleOf(row: BookingRow, viewer: Viewer): ViewerRole | null {
   return null;
 }
 
-/** Settles due transitions, then loads a booking the viewer takes part in (404 otherwise). */
-async function loadForViewer(id: string, viewer: Viewer, clock: Clock) {
-  await settleDueBookings(clock.now(), { id });
-  const row = await prisma.booking.findUnique({ where: { id }, include: BOOKING_INCLUDE });
-  const role = row ? roleOf(row, viewer) : null;
-  if (!row || !role) throw notFound('Booking not found');
+export const reload = async (id: string) =>
+  prisma.booking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE });
+
+/**
+ * Settles due transitions and a charging session that finished by itself, then loads a
+ * booking the viewer takes part in (404 otherwise).
+ */
+export async function loadForViewer(id: string, viewer: Viewer, clock: Clock) {
+  const now = clock.now();
+  await settleDueBookings(now, { id });
+  const found = await prisma.booking.findUnique({ where: { id }, include: BOOKING_INCLUDE });
+  const role = found ? roleOf(found, viewer) : null;
+  if (!found || !role) throw notFound('Booking not found');
+  const row = (await settleFinishedSession(found, now)) ? await reload(id) : found;
   return { row, role };
 }
-
-const reload = async (id: string) =>
-  prisma.booking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE });
 
 export interface CreateBookingResult {
   booking: BookingDto;
@@ -104,7 +110,7 @@ export async function createBooking(
     if (!same) {
       throw businessRule('This Idempotency-Key was already used for a different booking.');
     }
-    return { booking: toBookingDto(existing, 'DRIVER'), created: false };
+    return { booking: toBookingDto(existing, 'DRIVER', clock.now()), created: false };
   };
   const earlier = await replay();
   if (earlier) return earlier;
@@ -264,7 +270,7 @@ export async function createBooking(
       if (winner) return winner;
       throw new Error('Idempotent booking vanished between lock and replay');
     }
-    return { booking: toBookingDto(await reload(row.id), 'DRIVER'), created: true };
+    return { booking: toBookingDto(await reload(row.id), 'DRIVER', clock.now()), created: true };
   } catch (err) {
     if (isExclusionViolation(err)) throw slotUnavailable(TAKEN);
     if (isUniqueViolation(err)) {
@@ -278,7 +284,7 @@ export async function createBooking(
 
 export async function getBooking(id: string, viewer: Viewer, clock: Clock): Promise<BookingDto> {
   const { row, role } = await loadForViewer(id, viewer, clock);
-  return toBookingDto(row, role);
+  return toBookingDto(row, role, clock.now());
 }
 
 interface Page<T> {
@@ -291,6 +297,7 @@ async function page(
   orderBy: Prisma.BookingOrderByWithRelationInput,
   role: ViewerRole,
   { page: pageNumber, limit }: { page: number; limit: number },
+  now: Date,
 ): Promise<Page<BookingDto>> {
   const [rows, total] = await Promise.all([
     prisma.booking.findMany({
@@ -303,7 +310,7 @@ async function page(
     prisma.booking.count({ where }),
   ]);
   return {
-    items: rows.map((row) => toBookingDto(row, role)),
+    items: rows.map((row) => toBookingDto(row, role, now)),
     meta: { page: pageNumber, limit, total },
   };
 }
@@ -318,8 +325,8 @@ export async function listMyBookings(
   await settleDueBookings(now, { userId: viewer.userId });
   const upcoming = { status: active, endAt: { gt: now } };
   return query.scope === 'upcoming'
-    ? page({ userId: viewer.userId, ...upcoming }, { startAt: 'asc' }, 'DRIVER', query)
-    : page({ userId: viewer.userId, NOT: upcoming }, { startAt: 'desc' }, 'DRIVER', query);
+    ? page({ userId: viewer.userId, ...upcoming }, { startAt: 'asc' }, 'DRIVER', query, now)
+    : page({ userId: viewer.userId, NOT: upcoming }, { startAt: 'desc' }, 'DRIVER', query, now);
 }
 
 /** `GET /hosts/me/bookings`: requests to answer, upcoming visits, or history. */
@@ -333,13 +340,14 @@ export async function listHostBookings(
   await settleDueBookings(now, mine);
   switch (query.scope) {
     case 'requests':
-      return page({ ...mine, status: 'PENDING' }, { startAt: 'asc' }, 'HOST', query);
+      return page({ ...mine, status: 'PENDING' }, { startAt: 'asc' }, 'HOST', query, now);
     case 'upcoming':
       return page(
         { ...mine, status: { in: ['CONFIRMED', 'CHECKED_IN'] }, endAt: { gt: now } },
         { startAt: 'asc' },
         'HOST',
         query,
+        now,
       );
     case 'past':
       return page(
@@ -347,6 +355,7 @@ export async function listHostBookings(
         { startAt: 'desc' },
         'HOST',
         query,
+        now,
       );
   }
 }
@@ -383,7 +392,7 @@ export async function respondToRequest(
           notify: notices.rejected(context),
         },
   );
-  return toBookingDto(await reload(id), role);
+  return toBookingDto(await reload(id), role, clock.now());
 }
 
 /**
@@ -435,5 +444,5 @@ export async function cancelBooking(
     },
     notify: notify(context),
   });
-  return toBookingDto(await reload(id), role);
+  return toBookingDto(await reload(id), role, clock.now());
 }

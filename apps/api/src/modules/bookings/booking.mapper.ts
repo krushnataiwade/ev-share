@@ -1,6 +1,8 @@
-import type { BookingDto } from '@ev-share/shared';
+import { type BookingDto, checkInWindow } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { toSessionDto } from '../sessions/session.mapper';
 import type { NoticeContext } from './notices';
+import { policyOf } from './policy';
 
 /** Everything a booking response needs, loaded in one query. */
 export const BOOKING_INCLUDE = {
@@ -28,7 +30,18 @@ export const BOOKING_INCLUDE = {
     },
   },
   user: { select: { id: true, name: true } },
-  vehicle: { select: { id: true, nickname: true, make: true, model: true } },
+  vehicle: {
+    select: {
+      id: true,
+      nickname: true,
+      make: true,
+      model: true,
+      batteryCapacityKwh: true,
+      maxAcKw: true,
+      maxDcKw: true,
+    },
+  },
+  session: true,
   events: {
     select: { fromStatus: true, toStatus: true, actorType: true, note: true, createdAt: true },
     orderBy: { createdAt: 'asc' },
@@ -42,8 +55,9 @@ export type ViewerRole = BookingDto['viewerRole'];
 /** Statuses in which the driver may see the exact address and access notes (ADR-12). */
 const DRIVER_SEES_LOCATION = new Set(['CONFIRMED', 'CHECKED_IN']);
 
-export function toBookingDto(row: BookingRow, viewerRole: ViewerRole): BookingDto {
-  const { charger } = row;
+export function toBookingDto(row: BookingRow, viewerRole: ViewerRole, now: Date): BookingDto {
+  const { charger, vehicle } = row;
+  const checkIn = checkInWindow(row.startAt, policyOf(row.policySnapshot));
   const showLocation = viewerRole !== 'DRIVER' || DRIVER_SEES_LOCATION.has(row.status);
   return {
     id: row.id,
@@ -65,7 +79,9 @@ export function toBookingDto(row: BookingRow, viewerRole: ViewerRole): BookingDt
       },
     },
     driver: { id: row.user.id, name: row.user.name },
-    vehicle: row.vehicle,
+    vehicle: vehicle
+      ? { id: vehicle.id, nickname: vehicle.nickname, make: vehicle.make, model: vehicle.model }
+      : null,
     pricingModel: row.pricingModelSnapshot,
     unitPrice: row.unitPriceSnapshot,
     estimatedAmount: row.estimatedAmount,
@@ -77,6 +93,11 @@ export function toBookingDto(row: BookingRow, viewerRole: ViewerRole): BookingDt
     cancellationReason: row.cancellationReason,
     cancellationNote: row.cancellationNote,
     isLateCancellation: row.isLateCancellation,
+    checkedInAt: row.checkedInAt?.toISOString() ?? null,
+    completedAt: row.completedAt?.toISOString() ?? null,
+    checkInOpensAt: checkIn.opensAt.toISOString(),
+    checkInClosesAt: checkIn.closesAt.toISOString(),
+    session: toSessionDto(row, now),
     viewerRole,
     location: showLocation
       ? {

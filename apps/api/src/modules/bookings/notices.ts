@@ -131,6 +131,54 @@ export const notices = {
       bookingId: c.bookingId,
     },
   ],
+  /** Tells the side that did not check in. */
+  checkedIn: (c: NoticeContext, by: 'DRIVER' | 'HOST'): Notice[] => [
+    by === 'DRIVER'
+      ? {
+          userId: c.hostId,
+          type: 'BOOKING_CHECKED_IN',
+          title: 'Driver checked in',
+          body: `${c.driverName} checked in at ${c.chargerTitle}, ${when(c)}.`,
+          bookingId: c.bookingId,
+        }
+      : {
+          userId: c.driverId,
+          type: 'BOOKING_CHECKED_IN',
+          title: 'Checked in',
+          body: `The host checked you in at ${c.chargerTitle}, ${when(c)}.`,
+          bookingId: c.bookingId,
+        },
+  ],
+  /** Tells the side that did not check out. */
+  checkedOut: (c: NoticeContext, by: 'DRIVER' | 'HOST'): Notice[] => [
+    by === 'DRIVER'
+      ? {
+          userId: c.hostId,
+          type: 'BOOKING_COMPLETED',
+          title: 'Driver checked out',
+          body: `${c.driverName} finished at ${c.chargerTitle}, ${when(c)}.`,
+          bookingId: c.bookingId,
+        }
+      : {
+          userId: c.driverId,
+          type: 'BOOKING_COMPLETED',
+          title: 'Booking completed',
+          body: `The host checked you out at ${c.chargerTitle}, ${when(c)}.`,
+          bookingId: c.bookingId,
+        },
+  ],
+  accessFailure: (c: NoticeContext): Notice[] => [
+    {
+      userId: c.hostId,
+      type: 'BOOKING_CANCELLED',
+      title: 'Driver could not reach the charger',
+      body: withNote(
+        `${c.driverName} reported they could not use ${c.chargerTitle}, ${when(c)}. The booking is cancelled.`,
+        c.note,
+      ),
+      bookingId: c.bookingId,
+    },
+  ],
   completed: (c: NoticeContext): Notice[] => [
     {
       userId: c.driverId,

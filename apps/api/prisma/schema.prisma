@@ -99,6 +99,7 @@ enum NotificationType {
   BOOKING_EXPIRED
   BOOKING_REMINDER
   NO_SHOW
+  BOOKING_CHECKED_IN
   BOOKING_COMPLETED
   REVIEW_REMINDER
   REPORT_UPDATE
@@ -155,7 +156,7 @@ model Vehicle {
   make               String?         @db.VarChar(50)
   model              String?         @db.VarChar(50)
   batteryCapacityKwh Decimal         @db.Decimal(5, 1)
-  maxAcKw            Decimal         @db.Decimal(4, 1)
+  maxAcKw            Decimal         @db.Decimal(5, 2)
   maxDcKw            Decimal?        @db.Decimal(5, 1)
   connectorTypes     ConnectorType[]
   isDefault          Boolean         @default(false)
@@ -293,6 +294,11 @@ model Booking {
   policySnapshot        Json
   hostRespondBy         DateTime?           @db.Timestamptz(3)
   respondedAt           DateTime?           @db.Timestamptz(3)
+  /// SHA-256 of the current check-in pass token and code; cleared once used (§8.4).
+  checkInTokenHash      String?             @db.VarChar(64)
+  checkInCodeHash       String?             @db.VarChar(64)
+  /// Wrong codes for the current pass; at the limit the pass stops working.
+  checkInAttempts       Int                 @default(0)
   checkedInAt           DateTime?           @db.Timestamptz(3)
   completedAt           DateTime?           @db.Timestamptz(3)
   cancelledAt           DateTime?           @db.Timestamptz(3)
@@ -306,6 +312,7 @@ model Booking {
 
   events        BookingEvent[]
   notifications Notification[]
+  session       ChargingSession?
 
   @@unique([userId, idempotencyKey])
   @@index([userId, startAt])
@@ -351,4 +358,56 @@ model PlatformConfig {
   updatedById String?  @db.Uuid
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum ChargingMode {
+  SIMULATED
+  HARDWARE
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+}
+
+enum SessionEndReason {
+  USER_STOPPED
+  TARGET_REACHED
+  BOOKING_ENDED
+  CHECKED_OUT
+}
+
+enum DataSource {
+  SIMULATED
+  ESTIMATED
+  HOST_REPORTED
+  DEMO
+}
+
+/// A charging session (PROJECT_CONTEXT §13): simulated only (ADR-11). Progress is computed from
+/// these inputs at read time; the final values are frozen when it ends.
+model ChargingSession {
+  id                      String            @id @default(uuid()) @db.Uuid
+  bookingId               String            @unique @db.Uuid
+  booking                 Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  mode                    ChargingMode      @default(SIMULATED)
+  status                  SessionStatus     @default(ACTIVE)
+  startedAt               DateTime          @db.Timestamptz(3)
+  endedAt                 DateTime?         @db.Timestamptz(3)
+  endReason               SessionEndReason?
+  assumedPowerKw          Decimal           @db.Decimal(6, 2)
+  efficiency              Decimal           @db.Decimal(3, 2)
+  batteryCapacityKwh      Decimal?          @db.Decimal(5, 1)
+  startSocPct             Int?              @db.SmallInt
+  targetSocPct            Int?              @db.SmallInt
+  simulationSpeed         Int               @db.SmallInt
+  finalEnergyToBatteryKwh Decimal?          @db.Decimal(8, 3)
+  finalEnergyFromGridKwh  Decimal?          @db.Decimal(8, 3)
+  /// Paise. Simulated amount; no payment is taken.
+  finalAmount             Int?
+  dataSource              DataSource        @default(SIMULATED)
+  createdAt               DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([status])
 }
