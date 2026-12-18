@@ -1,5 +1,5 @@
 import { Zap } from 'lucide-react';
-import { Link, Outlet, ScrollRestoration } from 'react-router';
+import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { UserMenu } from '@/features/auth/components/UserMenu';
 import { ApiStatus } from '@/features/system/components/ApiStatus';
 
@@ -15,13 +15,28 @@ export function RootLayout() {
 
       <header className="border-b bg-card/80 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+          >
             <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Zap className="size-4" aria-hidden="true" />
             </span>
             EV Share
           </Link>
-          <UserMenu />
+          <div className="flex items-center gap-1 sm:gap-3">
+            <nav aria-label="Main">
+              <NavLink
+                to="/find"
+                className="rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
+              >
+                {/* Short on phones so the header fits on one line. */}
+                <span className="sm:hidden">Find</span>
+                <span className="hidden sm:inline">Find a charger</span>
+              </NavLink>
+            </nav>
+            <UserMenu />
+          </div>
         </div>
       </header>
 

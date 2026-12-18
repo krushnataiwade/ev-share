@@ -1,4 +1,4 @@
-import type { ApiErrorBody, ApiResponse, AuthSession, ErrorCode } from '@ev-share/shared';
+import type { ApiErrorBody, ApiResponse, AuthSession, ErrorCode, PageMeta } from '@ev-share/shared';
 import { useAuthStore } from '@/stores/auth';
 
 /** Client-only code for when the server could not be reached or replied with something unexpected. */
@@ -42,7 +42,13 @@ export interface RequestOptions extends RequestInit {
   auth?: boolean;
 }
 
-async function send<T>(path: string, init: RequestOptions): Promise<T> {
+/** A success response: its data, and paging details for lists. */
+export interface Page<T> {
+  data: T;
+  meta?: PageMeta;
+}
+
+async function send<T>(path: string, init: RequestOptions): Promise<Page<T>> {
   const { auth = true, ...rest } = init;
   const headers = new Headers(rest.headers);
   headers.set('Accept', 'application/json');
@@ -59,11 +65,11 @@ async function send<T>(path: string, init: RequestOptions): Promise<T> {
   } catch {
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the EV Share server.');
   }
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204) return { data: undefined as T };
 
   const body: unknown = await response.json().catch(() => undefined);
   if (isEnvelope(body)) {
-    if (body.success) return body.data as T;
+    if (body.success) return { data: body.data as T, meta: body.meta };
     const { code, message, details, requestId } = body.error;
     throw new ApiError(response.status, code, message, { details, requestId });
   }
@@ -79,7 +85,7 @@ let refreshInFlight: Promise<AuthSession | null> | null = null;
  */
 export function refreshSession(): Promise<AuthSession | null> {
   refreshInFlight ??= send<AuthSession>('/auth/refresh', { method: 'POST', auth: false })
-    .then((session) => {
+    .then(({ data: session }) => {
       useAuthStore.getState().setSession(session);
       return session;
     })
@@ -99,6 +105,15 @@ export function refreshSession(): Promise<AuthSession | null> {
  * once and the call retried. Rejects with an {@link ApiError} for every kind of failure.
  */
 export async function apiRequest<T>(path: string, init: RequestOptions = {}): Promise<T> {
+  return (await call<T>(path, init)).data;
+}
+
+/** Like {@link apiRequest}, also returning the paging details of a list response. */
+export function apiPage<T>(path: string, init: RequestOptions = {}): Promise<Page<T>> {
+  return call<T>(path, init);
+}
+
+async function call<T>(path: string, init: RequestOptions): Promise<Page<T>> {
   const hadToken = (init.auth ?? true) && useAuthStore.getState().accessToken !== null;
   try {
     return await send<T>(path, init);

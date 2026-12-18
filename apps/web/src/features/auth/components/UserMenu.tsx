@@ -28,7 +28,10 @@ export function UserMenu() {
           <Link to="/login">Sign in</Link>
         </Button>
         <Button asChild size="sm">
-          <Link to="/register">Create account</Link>
+          <Link to="/register">
+            <span className="sm:hidden">Sign up</span>
+            <span className="hidden sm:inline">Create account</span>
+          </Link>
         </Button>
       </nav>
     );

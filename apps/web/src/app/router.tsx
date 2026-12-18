@@ -18,6 +18,20 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <LandingPage /> },
       {
+        path: 'find',
+        lazy: async () => ({
+          Component: (await import('@/features/discovery/pages/FindChargersPage')).FindChargersPage,
+        }),
+      },
+      {
+        // Public listing page (drafts answer 404 to everyone but their host).
+        path: 'chargers/:id',
+        lazy: async () => ({
+          Component: (await import('@/features/chargers/pages/ChargerDetailPage'))
+            .ChargerDetailPage,
+        }),
+      },
+      {
         element: <GuestOnly />,
         children: [
           {

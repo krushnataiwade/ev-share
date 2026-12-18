@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/stores/auth';
 import { fail, ok, testSession } from '@/test/fixtures';
-import { ApiError, apiRequest, assetUrl, fieldErrors } from './api';
+import { ApiError, apiPage, apiRequest, assetUrl, fieldErrors } from './api';
 
 function stubFetch(status: number, body: unknown) {
   const fetchMock = vi.fn().mockResolvedValue(
@@ -29,6 +29,14 @@ describe('apiRequest', () => {
     await apiRequest('/thing', { method: 'POST', body: JSON.stringify({ a: 1 }) });
     const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+  });
+
+  it('returns the paging details of a list with apiPage', async () => {
+    stubFetch(200, { success: true, data: [1, 2], meta: { page: 2, limit: 2, total: 5 } });
+    await expect(apiPage('/things')).resolves.toEqual({
+      data: [1, 2],
+      meta: { page: 2, limit: 2, total: 5 },
+    });
   });
 
   it('leaves the Content-Type of a file upload to the browser (multipart boundary)', async () => {

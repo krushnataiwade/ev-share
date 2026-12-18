@@ -1,6 +1,8 @@
-import { Clock, ListOrdered, ShieldCheck } from 'lucide-react';
+import { Clock, ListOrdered, Search, ShieldCheck } from 'lucide-react';
 import type { ComponentType } from 'react';
+import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 /** The five availability-confidence levels exactly as specified in PROJECT_CONTEXT §12. */
@@ -52,6 +54,17 @@ export function LandingPage() {
             EV Share connects EV drivers with private chargers at homes, housing societies and small
             businesses, and tells you plainly how much each listing can be trusted.
           </p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild size="lg">
+              <Link to="/find">
+                <Search aria-hidden="true" />
+                Find a charger
+              </Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link to="/host">Share your charger</Link>
+            </Button>
+          </div>
         </div>
 
         <Card>

@@ -1,4 +1,4 @@
-import type { AuthSession, AuthUser, ChargerDto } from '@ev-share/shared';
+import type { AuthSession, AuthUser, ChargerDto, ChargerSummaryDto } from '@ev-share/shared';
 
 export const testUser: AuthUser = {
   id: '0b6f6a3e-8f1c-4f7a-9a7e-2f4c1d2e3f40',
@@ -73,4 +73,26 @@ export const testCharger: ChargerDto = {
   },
   createdAt: '2026-12-18T00:00:00.000Z',
   updatedAt: '2026-12-18T00:00:00.000Z',
+};
+
+/** A search result near Baner, Pune. */
+export const testSummary: ChargerSummaryDto = {
+  id: testCharger.id,
+  title: testCharger.title,
+  locality: 'Baner',
+  city: 'Pune',
+  approxLatitude: 18.5605,
+  approxLongitude: 73.7869,
+  distanceKm: 0.2,
+  chargerType: 'AC',
+  powerKw: 7.4,
+  connectorTypes: ['TYPE_2'],
+  pricingModel: 'PER_HOUR',
+  priceAmount: 8000,
+  estimatedHourlyCostPaise: 8000,
+  bookingMode: 'REQUEST',
+  coverImageUrl: null,
+  host: { displayName: 'Asha', verificationStatus: 'UNVERIFIED' },
+  verificationStatus: 'UNVERIFIED',
+  isDemo: false,
 };
