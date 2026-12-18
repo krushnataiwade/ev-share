@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phases 1–6 done; Phase 6b (ChargeMate chat assistant) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it) and finding chargers (search a place or use your location, filter and sort on a map and list, open a charger's page and estimate the time and cost of a charge) and booking (pick a free time, instant booking or a request the host accepts or declines, cancel, My bookings, the host's booking requests, closed times, in-app notifications; the address is shown only once a booking is confirmed). Check-in and charging also work: the driver shows a QR code (the host scans it with any phone camera) or reads out a 6-digit code, then starts a **simulated** charging session (live battery level, energy and amount, clearly labelled as a simulation), and checks out; "could not get to the charger" cancels and informs the host. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phases 1–6 and 6b done; going online (installable phone app + hosting) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it) and finding chargers (search a place or use your location, filter and sort on a map and list, open a charger's page and estimate the time and cost of a charge) and booking (pick a free time, instant booking or a request the host accepts or declines, cancel, My bookings, the host's booking requests, closed times, in-app notifications; the address is shown only once a booking is confirmed). Check-in and charging also work: the driver shows a QR code (the host scans it with any phone camera) or reads out a 6-digit code, then starts a **simulated** charging session (live battery level, energy and amount, clearly labelled as a simulation), and checks out; "could not get to the charger" cancels and informs the host. Signed-in users can also ask **ChargeMate**, a chat assistant that finds chargers, checks free times and suggests a booking; nothing is booked until they press Confirm. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -13,6 +13,7 @@ EV Share connects owners of private EV chargers (homes, housing societies, small
 - **No real payments.** Amounts are estimates or simulated; payment test mode is planned for V2.
 - **No fake AI.** Recommendations come from a transparent, rule-based weighted ranking with visible explanations.
 - **Demo data is flagged** (`isDemo`) and labelled in the UI.
+- **Chat messages go to Google.** ChargeMate sends what you type, with your first name and role (never your email, phone or payment details), to the Google Gemini API; on its free tier Google may use them to improve its products, so don't type private details.
 
 ## Features (planned, MVP)
 
@@ -70,7 +71,7 @@ The web app needs no `.env` in development (Vite proxies `/api` to the API). Dem
 
 ## Environment variables
 
-In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the maps, `UPLOAD_DIR` (api, default `uploads`) for charger photos in development, and `GEOCODER_USER_AGENT` / `GEOCODER_URL` (api, optional in development) for place search. Production must set its own `GEOCODER_USER_AGENT` that identifies the deployment. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
+In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the maps, `UPLOAD_DIR` (api, default `uploads`) for charger photos in development, and `GEOCODER_USER_AGENT` / `GEOCODER_URL` (api, optional in development) for place search. `GEMINI_API_KEY` (api, optional) turns ChargeMate on; without it the chat answers "not set up on this server yet". Production must set its own `GEOCODER_USER_AGENT` that identifies the deployment. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
 
 | Variable                                              | Where | Purpose                                                                           |
 | ----------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
@@ -85,6 +86,8 @@ In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVE
 | `UPLOAD_DIR`                                          | api   | Local image storage (dev)                                                         |
 | `GEOCODER_USER_AGENT`                                 | api   | Identifies the app to Nominatim (its usage policy requires it)                    |
 | `GEOCODER_URL`                                        | api   | Nominatim server (public OpenStreetMap instance by default)                       |
+| `GEMINI_API_KEY`                                      | api   | ChargeMate: Google AI Studio key; only in `apps/api/.env`, never committed        |
+| `GEMINI_MODEL`                                        | api   | Gemini model id (default `gemini-3.5-flash-lite`)                                 |
 | `VITE_API_URL`                                        | web   | API base URL                                                                      |
 | `VITE_MAP_TILE_URL`                                   | web   | Map tile server (OSM in dev)                                                      |
 
