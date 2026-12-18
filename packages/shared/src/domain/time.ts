@@ -102,11 +102,7 @@ export function zonedTimeToUtc(dateKey: string, minuteOfDay: number, timeZone: s
 
 const rangeFormatters = new Map<string, { day: Intl.DateTimeFormat; time: Intl.DateTimeFormat }>();
 
-/**
- * "Mon, 21 Dec, 6:00 pm – 7:30 pm" in the charger's time zone (the end gets its own date when
- * it falls on another day). Used for notification texts and the web app alike.
- */
-export function formatTimeRange(start: Date, end: Date, timeZone: string): string {
+function formattersFor(timeZone: string) {
   let formatters = rangeFormatters.get(timeZone);
   if (!formatters) {
     formatters = {
@@ -125,8 +121,22 @@ export function formatTimeRange(start: Date, end: Date, timeZone: string): strin
     };
     rangeFormatters.set(timeZone, formatters);
   }
-  const { day, time } = formatters;
-  const startText = `${day.format(start)}, ${time.format(start)}`;
+  return formatters;
+}
+
+/** "Mon, 21 Dec, 6:00 pm" in the given time zone. */
+export function formatInstant(instant: Date, timeZone: string): string {
+  const { day, time } = formattersFor(timeZone);
+  return `${day.format(instant)}, ${time.format(instant)}`;
+}
+
+/**
+ * "Mon, 21 Dec, 6:00 pm – 7:30 pm" in the charger's time zone (the end gets its own date when
+ * it falls on another day). Used for notification texts and the web app alike.
+ */
+export function formatTimeRange(start: Date, end: Date, timeZone: string): string {
+  const { day, time } = formattersFor(timeZone);
+  const startText = formatInstant(start, timeZone);
   // A range ending at midnight reads better as "… – 12:00 am" on the same line.
   const lastMinute = new Date(end.getTime() - MINUTE_MS);
   const sameDay = zonedDateKey(start, timeZone) === zonedDateKey(lastMinute, timeZone);

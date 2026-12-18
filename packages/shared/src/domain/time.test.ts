@@ -3,6 +3,7 @@ import {
   addDaysToKey,
   ceilToSlot,
   dayOfWeekOfKey,
+  formatInstant,
   formatTimeRange,
   zonedDateKey,
   zonedParts,
@@ -50,6 +51,11 @@ describe('time zone helpers', () => {
 });
 
 describe('formatTimeRange and ceilToSlot', () => {
+  it('formats a single instant in the given time zone', () => {
+    expect(formatInstant(new Date('2026-12-21T12:30:00Z'), IST)).toBe('Mon, 21 Dec, 6:00 pm');
+    expect(formatInstant(new Date('2026-12-21T18:30:00Z'), IST)).toBe('Tue, 22 Dec, 12:00 am');
+  });
+
   it('formats a booking in the charger time zone', () => {
     expect(
       formatTimeRange(new Date('2026-12-21T12:30:00Z'), new Date('2026-12-21T14:00:00Z'), IST),
