@@ -287,7 +287,7 @@ Index: unique(email). *passwordHash is never selected in API responses (explicit
 **RefreshToken**: id, userId → User (cascade), tokenHash `Char(64)` (unique, SHA-256 of the token; the token itself is never stored), familyId (uuid shared by every token rotated from one login), expiresAt, revokedAt?, replacedById?, userAgent?, createdAt.
 Index: userId, familyId. Reuse of a revoked token ⇒ revoke the whole family (stolen-token detection). Rotation is a conditional update (`revokedAt IS NULL`) inside a transaction, so two parallel refreshes cannot both succeed.
 
-**Vehicle**: id, userId → User, nickname, make?, model?, batteryCapacityKwh `Decimal(5,1)`, maxAcKw `Decimal(4,1)`, maxDcKw? `Decimal(5,1)`, connectorTypes `ConnectorType[]`, isDefault, timestamps.
+**Vehicle**: id, userId → User, nickname, make?, model?, batteryCapacityKwh `Decimal(5,1)`, maxAcKw `Decimal(5,2)` (0.2–50 kW; two decimals since 2026-12-19 so scooter chargers fit, e.g. 580 W = 0.58), maxDcKw? `Decimal(5,1)`, connectorTypes `ConnectorType[]`, isDefault, timestamps.
 Checks (hand-written SQL in migration `auth_and_vehicles`): batteryCapacityKwh 1–250, maxAcKw 0.5–50, maxDcKw 1–400 or null, at least one connector. Partial unique index `vehicle_one_default_per_user` on (userId) WHERE isDefault. Rule: a user with vehicles always has exactly one default (the first vehicle is the default; `isDefault: false` on update is ignored; deleting the default promotes the oldest remaining vehicle).
 
 **HostProfile**: userId (PK, → User), displayName, bio?, verificationStatus, verificationNote?, verifiedAt?, timestamps.
@@ -321,7 +321,7 @@ In plain words: *"For the same charger, no two active bookings may have overlapp
 
 **BookingEvent** (append-only lifecycle log, also feeds reliability and analytics): id, bookingId → Booking, fromStatus?, toStatus, actorType, actorId?, note?, createdAt. Index (bookingId, createdAt).
 
-**ChargingSession**: id, bookingId (unique) → Booking, mode, status, startedAt, endedAt?, endReason?, assumedPowerKw, efficiency `Decimal(3,2)`, batteryCapacityKwh?, startSocPct?, targetSocPct?, simulationSpeed (1 | 10 | 60; demo only), finalEnergyToBatteryKwh?, finalEnergyFromGridKwh?, finalAmount? (paise), dataSource (`SIMULATED`), timestamps.
+**ChargingSession**: id, bookingId (unique) → Booking, mode, status, startedAt, endedAt?, endReason?, assumedPowerKw, efficiency `Decimal(3,2)`, batteryCapacityKwh?, startSocPct?, targetSocPct?, simulationSpeed (1 | 10 | 60; demo only), finalEnergyToBatteryKwh?, finalEnergyFromGridKwh?, finalAmount? (paise), dataSource (`SIMULATED`), timestamps. *Built in Phase 6:* checks keep battery levels together (0–100 %, target above start), speed in 1/10/60, and an ended session complete (end time, reason, frozen results). Booking gained `checkInTokenHash`, `checkInCodeHash` (SHA-256) and `checkInAttempts`.
 
 **Review**: id, bookingId (unique, enforces one review per booking), chargerId, authorId, rating 1–5, comment? (≤1000), hostReply?, hostRepliedAt?, status, timestamps. Index (chargerId, status, createdAt).
 
@@ -398,8 +398,8 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 | GET | /bookings/:id | O(user) / charger host / A | |
 | POST | /bookings/:id/approve · /reject | charger host | PENDING only |
 | POST | /bookings/:id/cancel | user or host | Attribution + late flag computed by policy |
-| GET | /bookings/:id/pass | O(user) | Returns QR payload; token issued only inside check-in window |
-| POST | /bookings/:id/check-in | O(user) or host | {token}; single use; window enforced |
+| POST | /bookings/:id/pass | O(user) | New pass (token + 6-digit code) only inside the check-in window; replaces any earlier pass. POST because it changes state (planned as GET) |
+| POST | /bookings/:id/check-in | O(user) or host | {token} or {code}; single use; window enforced; 5 wrong codes stop the pass |
 | POST | /bookings/:id/check-out | O(user) | CHECKED_IN → COMPLETED (ends session if active) |
 | POST | /bookings/:id/report-access-failure | O(user) | Within check-in window; creates report, cancels with ACCESS_FAILURE |
 | GET | /hosts/me/bookings | HOST | `scope` = requests, upcoming or past; paged; bookings on the host's own chargers |
@@ -408,6 +408,7 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 - *Availability built in Phase 5:* free slots are the weekly rules expanded in the charger's time zone (a night across midnight joins up) minus closed times and active bookings, from now + 30 min rounded up to the grid, at most 14 days and never past the booking horizon. `GET /chargers/:id/blocks` (O) lists closed times. Hiding a charger keeps its bookings; the host cancels them one by one.
 
 **Sessions (simulated)**: `POST /bookings/:id/session` (O, must be CHECKED_IN; body: vehicle/SoC, simulationSpeed), `GET /sessions/:id` (O/host; server computes progress at "now"), `POST /sessions/:id/stop` (O), `GET /sessions/me` (U).
+- *Built in Phase 6, simpler:* a session belongs to one booking, so it lives under it: `POST /bookings/:id/session` (driver; SoC needs the booking's vehicle) and `POST /bookings/:id/session/stop` (driver). Progress at "now" is part of every booking response (`session`), and the booking page polls `GET /bookings/:id` every 3 s while charging. `GET /sessions/:id` and `GET /sessions/me` were not needed.
 
 **Reviews**: `POST /bookings/:id/review` (O, booking COMPLETED, within 14 days, one per booking), `GET /chargers/:id/reviews` (P), `POST /reviews/:id/reply` (charger host, once).
 
@@ -468,6 +469,7 @@ We deliberately split **REJECTED** (host declined a request, which is normal) fr
 
 ### 8.4 QR check-in
 - Inside the check-in window, `GET /bookings/:id/pass` issues a random 128-bit token (only its SHA-256 hash is stored) and returns a QR encoding `evshare://check-in?b=<bookingId>&t=<token>` (plus a short manual code).
+- *Built in Phase 6 (phone first):* `POST /bookings/:id/pass`. The QR is an ordinary link, `https://<site>/bookings/<id>?pass=<token>`, so the host scans it with any phone camera and, signed in, confirms the check-in (signing in on the way keeps the link). The 6-digit code can be read out instead, like a ride OTP; it is hashed with the booking id, and 5 wrong codes stop the pass until the driver opens a new one. The driver may also check in alone (host away). Access failure (driver only, inside the window, note required) cancels with ACCESS_FAILURE and notifies the host.
 - `POST /check-in` requires **authentication** (booking user or charger host) **and** a valid unused token **and** the time window **and** status CONFIRMED. The token is consumed on use.
 - Honest limitation: a QR shown on the user's own phone proves little by itself. Real security comes from auth + ownership + time window. In the demo, "Simulate scan" is labelled. V2 adds charger-site QR stickers, scanned by the user at the charger, as weak proof of presence.
 
@@ -679,8 +681,8 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 6 (check-in and simulated charging) next.
-- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18), Phase 4 Discovery + Estimator (2026-12-18), Phase 5 Availability & Bookings (2026-12-19); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
+- Phase 0 planning complete and approved (2026-12-17). Phase 6b (ChargeMate chat assistant) next.
+- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18), Phase 4 Discovery + Estimator (2026-12-18), Phase 5 Availability & Bookings (2026-12-19), Phase 6 Check-in & Charging Simulation (2026-12-19); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.
