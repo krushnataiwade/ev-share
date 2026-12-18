@@ -34,3 +34,12 @@ export const oneDecimal = (label: string, min: number, max: number) =>
     .refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9, {
       error: 'Use at most one decimal place',
     });
+
+/** Query strings arrive as text; a blank value means "not set", so defaults still apply. */
+export const blank = (value: unknown) => (value === '' ? undefined : value);
+export const optionalNumber = (schema: z.ZodNumber) =>
+  z.preprocess(blank, z.coerce.number().pipe(schema).optional());
+export const numberWithDefault = (schema: z.ZodNumber, fallback: number) =>
+  z.preprocess(blank, z.coerce.number().pipe(schema).default(fallback));
+export const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
+  z.preprocess(blank, z.enum(values).optional());

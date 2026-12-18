@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CHARGER_TYPES, CONNECTOR_TYPES, PRICING_MODELS } from '../constants/domain';
+import { blank, numberWithDefault, optionalEnum, optionalNumber } from './common';
 import type {
   BookingMode,
   ChargerType,
@@ -11,15 +12,6 @@ import type {
 export const MAX_SEARCH_RADIUS_KM = 50;
 export const SEARCH_SORTS = ['distance', 'price'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
-
-/** Query strings arrive as text; a blank value means "not set", so defaults still apply. */
-const blank = (value: unknown) => (value === '' ? undefined : value);
-const optionalNumber = (schema: z.ZodNumber) =>
-  z.preprocess(blank, z.coerce.number().pipe(schema).optional());
-const numberWithDefault = (schema: z.ZodNumber, fallback: number) =>
-  z.preprocess(blank, z.coerce.number().pipe(schema).default(fallback));
-const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
-  z.preprocess(blank, z.enum(values).optional());
 
 /**
  * `GET /chargers/search`. Rating, reliability and "free between from and to" filters arrive

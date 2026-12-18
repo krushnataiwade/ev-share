@@ -119,6 +119,47 @@ export const SLOT_MINUTES = 30;
 export const MIN_BOOKING_MINUTES = 30;
 export const MAX_BOOKING_MINUTES = 480;
 
+/** Booking lifecycle (PROJECT_CONTEXT §8.1). */
+export const BOOKING_STATUSES = [
+  'PENDING',
+  'CONFIRMED',
+  'CHECKED_IN',
+  'COMPLETED',
+  'CANCELLED',
+  'REJECTED',
+  'EXPIRED',
+  'NO_SHOW',
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** Who caused a change: attribution feeds reliability (Phase 8). */
+export const ACTOR_TYPES = ['USER', 'HOST', 'ADMIN', 'SYSTEM'] as const;
+export type ActorType = (typeof ACTOR_TYPES)[number];
+
+export const CANCELLATION_REASONS = [
+  'USER_CANCELLED',
+  'HOST_CANCELLED',
+  'ACCESS_FAILURE',
+  'ADMIN_ACTION',
+  'CHARGER_SUSPENDED',
+] as const;
+export type CancellationReason = (typeof CANCELLATION_REASONS)[number];
+
+export const NOTIFICATION_TYPES = [
+  'BOOKING_REQUESTED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_REJECTED',
+  'BOOKING_CANCELLED',
+  'BOOKING_EXPIRED',
+  'BOOKING_REMINDER',
+  'NO_SHOW',
+  'BOOKING_COMPLETED',
+  'REVIEW_REMINDER',
+  'REPORT_UPDATE',
+  'LISTING_STATUS',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
 /** Charger photos: per-charger count, per-file size, and the accepted upload formats. */
 export const MAX_CHARGER_IMAGES = 8;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
