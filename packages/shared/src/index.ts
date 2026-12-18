@@ -9,6 +9,7 @@ export * from './domain/geo';
 export * from './domain/simulation';
 export * from './domain/time';
 export * from './money';
+export * from './schemas/assistant';
 export * from './schemas/auth';
 export * from './schemas/bookings';
 export * from './schemas/chargers';
