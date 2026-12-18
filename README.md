@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phases 1–3 done; Phase 4 (finding chargers) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, and hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it). Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Status: Phases 1–4 done; Phase 5 (bookings) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it) and finding chargers (search a place or use your location, filter and sort on a map and list, open a charger's page and estimate the time and cost of a charge). Booking is not open yet. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -70,7 +70,7 @@ The web app needs no `.env` in development (Vite proxies `/api` to the API). Dem
 
 ## Environment variables
 
-In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the charger pin map, and `UPLOAD_DIR` (api, default `uploads`) for charger photos in development. `GEOCODER_USER_AGENT` arrives with its phase. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
+In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVEL`, the two database URLs, `WEB_ORIGIN`, the token, bcrypt, cookie and rate-limit settings) and `VITE_API_URL` (web). `VITE_MAP_TILE_URL` (web, optional) is in use for the maps, `UPLOAD_DIR` (api, default `uploads`) for charger photos in development, and `GEOCODER_USER_AGENT` / `GEOCODER_URL` (api, optional in development) for place search. Production must set its own `GEOCODER_USER_AGENT` that identifies the deployment. The API refuses to start with an invalid configuration, and in production it also refuses a bcrypt cost below 12 or disabled rate limiting.
 
 | Variable                                              | Where | Purpose                                                                           |
 | ----------------------------------------------------- | ----- | --------------------------------------------------------------------------------- |
@@ -83,7 +83,8 @@ In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVE
 | `RATE_LIMIT_ENABLED`                                  | api   | `true` by default; tests turn it off                                              |
 | `WEB_ORIGIN`                                          | api   | CORS allowlist                                                                    |
 | `UPLOAD_DIR`                                          | api   | Local image storage (dev)                                                         |
-| `GEOCODER_USER_AGENT`                                 | api   | Required by Nominatim usage policy                                                |
+| `GEOCODER_USER_AGENT`                                 | api   | Identifies the app to Nominatim (its usage policy requires it)                    |
+| `GEOCODER_URL`                                        | api   | Nominatim server (public OpenStreetMap instance by default)                       |
 | `VITE_API_URL`                                        | web   | API base URL                                                                      |
 | `VITE_MAP_TILE_URL`                                   | web   | Map tile server (OSM in dev)                                                      |
 

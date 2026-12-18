@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 built and tested: host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules, charger photos (re-encoded, metadata stripped); hosting dashboard, 4-step charger form with a map pin picker, schedule editor, photo manager. Phase 4 (discovery) comes next.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 built and tested: host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules, charger photos (re-encoded, metadata stripped); hosting dashboard, 4-step charger form with a map pin picker, schedule editor, photo manager. Phase 4 built and tested: charging estimator (shared pure function and public endpoint), charger search, cached geocode proxy; "Find a charger" page with place search, filters, map and list; public charger page with the cost calculator and an approximate area map. Phase 5 (bookings) comes next.
 **Last updated:** 2026-12-17
 
 ---
@@ -292,7 +292,7 @@ Checks (hand-written SQL in migration `auth_and_vehicles`): batteryCapacityKwh 1
 **HostProfile**: userId (PK, → User), displayName, bio?, verificationStatus, verificationNote?, verifiedAt?, timestamps.
 
 **Charger**: id, hostId → User, title (5–80), description, addressLine, locality, city, state, postalCode, latitude/longitude `Decimal(9,6)` (exact, private), approxLatitude/approxLongitude (public), timezone (default `Asia/Kolkata`), chargerType, powerKw `Decimal(5,1)`, connectorTypes `ConnectorType[]`, pricingModel, priceAmount (paise per hour or per kWh), currency (`INR`), bookingMode, minBookingMinutes (default 30), maxBookingMinutes (default 480), amenities `String[]`, accessInstructions (private), safetyInstructions, status, verificationStatus, hostConfirmedAvailableAt?, isDemo, timestamps.
-Indexes: (status), (latitude, longitude), (hostId), GIN(connectorTypes).
+Indexes: (status), (status, approxLatitude, approxLongitude) for search (replaced the exact-point index in Phase 4: search never reads the exact point), (hostId), GIN(connectorTypes).
 Built in migration `hosts_and_chargers` (2026-12-18). Hand-written checks: coordinate ranges (exact and approximate), powerKw > 0, priceAmount ≥ 0, 0 < minBookingMinutes ≤ maxBookingMinutes, at least one connector, 3-letter currency code. API rules on top (shared `createChargerSchema`): connectors must suit the charger type (GB/T fits both), AC ≤ 50 kW, booking lengths 30–480 min on the 30-min grid, 6-digit PIN code, price ≤ ₹1,000 in whole paise. Updates are merged into the stored charger and re-validated as a whole. Hosts cannot set status, verification, approximate location, owner or isDemo.
 
 **ChargerImage**: id, chargerId → Charger (cascade), url, storageKey, sortOrder, createdAt. Max 8 per charger (service rule).
@@ -382,6 +382,8 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 **Availability**: `GET /chargers/:id/availability?from&to` (P, computed free slots, max 14 days), `PUT /chargers/:id/availability-rules` (O, replace weekly set; built in Phase 3 because publishing needs it; an ACTIVE charger must keep ≥ 1 window), `POST /chargers/:id/blocks` (O, rejected if overlapping an active booking), `DELETE /chargers/:id/blocks/:blockId` (O).
 
 **Search & geocoding**: `GET /chargers/search?lat&lng&radiusKm(≤50)&connector&minPowerKw&maxPrice&minRating&minReliability&from&to&sort=distance|price|rating|reliability&page&limit` (P), `GET /geocode?q=` (P, proxied, cached, rate-limited).
+- *Built in Phase 4:* `lat`, `lng`, `radiusKm` (default 10), `connector`, `chargerType`, `minPowerKw`, `maxPrice` (paise; needs `pricingModel`, since per-hour and per-kWh prices are different units), `sort=distance|price`, `page`, `limit` (default 20). Blank query values count as missing. A bounding box on the **approximate** point narrows candidates (max 2,000, a warning is logged at the cap), then Haversine distance to the approximate point filters and sorts, so distances never reveal the exact location (ADR-12). Only ACTIVE chargers of ACTIVE hosts. `sort=price` uses `estimatedHourlyCostPaise` (per-hour price, or per-kWh price × power) so both pricing models compare. Rating, reliability and `from`/`to` filters arrive with Phases 7, 8 and 5.
+- *Geocode:* Nominatim (`GEOCODER_URL`) limited to India, with an identifying `GEOCODER_USER_AGENT` (production refuses the development default); `q` 3–120 characters; 24 h in-memory cache (500 entries), identical concurrent lookups share one upstream call, upstream calls at least 1.1 s apart (Nominatim allows 1/s), 5 s timeout; labels shortened (administrative suffixes, PIN codes, "India" and repeats removed) and de-duplicated; any upstream failure → 503 `SERVICE_UNAVAILABLE` and is not cached.
 
 **Estimates**: `POST /estimates/charging` (P). Same pure function the frontend uses.
 
@@ -482,6 +484,7 @@ Cost:  PER_KWH → Eg × unitPrice        PER_HOUR → bookedHours × unitPrice
 Validation: 0 ≤ s < t ≤ 100, C ∈ [1, 250], P > 0, η ∈ [0.5, 1].
 Output includes all assumptions and a fixed disclaimer: real time varies with the vehicle's charging curve, onboard charger limit, battery temperature, grid voltage and charger behaviour.
 Worked example (unit test): 30 kWh, 20%→80%, 7.4 kW charger, car max 7.2 kW, η 0.90, ₹15/kWh → Eb = 18 kWh, Eg = 20.0 kWh, time = 20.0/7.2 = 2.78 h (2 h 47 min), cost = ₹300.
+Suggested booking (built in Phase 4): charging time rounded **up** to whole 30-minute slots, kept within the charger's min/max booking length (worked example → 3 h); PER_HOUR cost uses this booked time. Money is returned in paise.
 
 ---
 
@@ -671,8 +674,8 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 4 (discovery) next.
-- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
+- Phase 0 planning complete and approved (2026-12-17). Phase 5 (bookings) next.
+- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18), Phase 4 Discovery + Estimator (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.
