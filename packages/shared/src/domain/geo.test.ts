@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boundingBox,
   APPROX_OFFSET_MAX_M,
   APPROX_OFFSET_MIN_M,
   approximateLocation,
@@ -59,5 +60,22 @@ describe('approximateLocation', () => {
 
   it('does not repeat between calls', () => {
     expect(approximateLocation(pune)).not.toEqual(approximateLocation(pune));
+  });
+});
+
+describe('boundingBox', () => {
+  it('contains every point of the circle, on all sides, and not much more', () => {
+    const pune = { latitude: 18.5204, longitude: 73.8567 };
+    const box = boundingBox(pune, 10_000);
+    for (let bearing = 0; bearing < 360; bearing += 15) {
+      const edge = destinationPoint(pune, 9_999, (bearing * Math.PI) / 180);
+      expect(edge.latitude).toBeGreaterThanOrEqual(box.minLatitude);
+      expect(edge.latitude).toBeLessThanOrEqual(box.maxLatitude);
+      expect(edge.longitude).toBeGreaterThanOrEqual(box.minLongitude);
+      expect(edge.longitude).toBeLessThanOrEqual(box.maxLongitude);
+    }
+    // The box's half-height is the radius itself.
+    const north = { latitude: box.maxLatitude, longitude: pune.longitude };
+    expect(haversineMeters(pune, north)).toBeCloseTo(10_000, -1);
   });
 });

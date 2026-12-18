@@ -62,3 +62,26 @@ export function approximateLocation(exact: LatLng, random: () => number = secure
   const point = destinationPoint(exact, distance, random() * 2 * Math.PI);
   return { latitude: round6(point.latitude), longitude: round6(point.longitude) };
 }
+
+export interface BoundingBox {
+  minLatitude: number;
+  maxLatitude: number;
+  minLongitude: number;
+  maxLongitude: number;
+}
+
+/**
+ * A latitude/longitude box that contains every point within `radiusM` of `center`. It is
+ * slightly larger than the circle, so it is a cheap index filter before the exact distance.
+ */
+export function boundingBox(center: LatLng, radiusM: number): BoundingBox {
+  const dLat = toDeg(radiusM / EARTH_RADIUS_M);
+  const cosLat = Math.max(Math.cos(toRad(center.latitude)), 0.01);
+  const dLng = Math.min(180, dLat / cosLat);
+  return {
+    minLatitude: Math.max(-90, center.latitude - dLat),
+    maxLatitude: Math.min(90, center.latitude + dLat),
+    minLongitude: center.longitude - dLng,
+    maxLongitude: center.longitude + dLng,
+  };
+}
