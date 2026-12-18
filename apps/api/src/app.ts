@@ -9,6 +9,8 @@ import { localStorage } from './lib/storage';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
+import { assistantRouter } from './modules/assistant/assistant.routes';
+import { type ChatModel, createGeminiModel } from './modules/assistant/provider';
 import { authRouter } from './modules/auth/auth.routes';
 import { availabilityRouter } from './modules/availability/availability.routes';
 import { bookingsRouter } from './modules/bookings/bookings.routes';
@@ -31,6 +33,8 @@ export interface AppDependencies {
   geocoder?: Geocoder;
   /** The current time for booking rules. Tests pass a clock they can move. */
   clock?: Clock;
+  /** ChargeMate's AI model; null without GEMINI_API_KEY. Tests pass a scripted fake. */
+  assistantModel?: ChatModel | null;
 }
 
 /**
@@ -45,6 +49,9 @@ export function createApp({
     baseUrl: env.GEOCODER_URL,
   }),
   clock = systemClock,
+  assistantModel = env.GEMINI_API_KEY
+    ? createGeminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
+    : null,
 }: AppDependencies = {}): Express {
   const app = express();
   const limiters = createRateLimiters(rateLimitEnabled);
@@ -82,6 +89,7 @@ export function createApp({
   api.use(notificationsRouter());
   api.use(estimatesRouter());
   api.use(geocodeRouter(geocoder, limiters.geocode));
+  api.use(assistantRouter({ model: assistantModel, geocoder, clock, limiter: limiters.assistant }));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);

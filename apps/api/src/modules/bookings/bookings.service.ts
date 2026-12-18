@@ -79,43 +79,17 @@ export async function loadForViewer(id: string, viewer: Viewer, clock: Clock) {
   return { row, role };
 }
 
-export interface CreateBookingResult {
-  booking: BookingDto;
-  /** False when an `Idempotency-Key` retry returned the booking made the first time. */
-  created: boolean;
-}
-
 /**
- * `POST /bookings`. INSTANT chargers confirm at once, REQUEST chargers wait for the host.
- * Checks run cheapest first; the overlap check runs under a charger lock, and the database
- * exclusion constraint is the final guard (§8.3 rule 1).
+ * Every check a booking request must pass before the time is locked: the charger takes
+ * bookings and is not the viewer's own, the car is theirs and fits, the time follows the grid,
+ * the charger's limits and weekly hours, and the no-show limit decides INSTANT or REQUEST.
+ * Shared by `createBooking` and ChargeMate's booking proposals, so both apply the same rules.
  */
-export async function createBooking(
+export async function prepareBooking(
   viewer: Viewer,
   input: z.output<typeof createBookingSchema>,
-  idempotencyKey: string | undefined,
-  clock: Clock,
-): Promise<CreateBookingResult> {
-  const replay = async (): Promise<CreateBookingResult | null> => {
-    if (!idempotencyKey) return null;
-    const existing = await prisma.booking.findUnique({
-      where: { userId_idempotencyKey: { userId: viewer.userId, idempotencyKey } },
-      include: BOOKING_INCLUDE,
-    });
-    if (!existing) return null;
-    const same =
-      existing.chargerId === input.chargerId &&
-      existing.startAt.getTime() === input.startAt.getTime() &&
-      existing.endAt.getTime() === input.endAt.getTime();
-    if (!same) {
-      throw businessRule('This Idempotency-Key was already used for a different booking.');
-    }
-    return { booking: toBookingDto(existing, 'DRIVER', clock.now()), created: false };
-  };
-  const earlier = await replay();
-  if (earlier) return earlier;
-
-  const now = clock.now();
+  now: Date,
+) {
   const policy = await getBookingPolicy();
   const charger = await prisma.charger.findUnique({
     where: { id: input.chargerId },
@@ -124,6 +98,7 @@ export async function createBooking(
       hostId: true,
       status: true,
       title: true,
+      locality: true,
       timezone: true,
       chargerType: true,
       powerKw: true,
@@ -197,6 +172,58 @@ export async function createBooking(
   );
   const status = charger.bookingMode === 'INSTANT' && !restrictedUntil ? 'CONFIRMED' : 'PENDING';
   const minutes = (end - start) / 60_000;
+  const estimatedAmount = estimateBookingAmount({
+    pricingModel: charger.pricingModel,
+    priceAmount: charger.priceAmount,
+    minutes,
+    chargerPowerKw: charger.powerKw.toNumber(),
+    vehicleMaxKw,
+  });
+  return { charger, policy, restrictedUntil, status, estimatedAmount } as const;
+}
+
+export interface CreateBookingResult {
+  booking: BookingDto;
+  /** False when an `Idempotency-Key` retry returned the booking made the first time. */
+  created: boolean;
+}
+
+/**
+ * `POST /bookings`. INSTANT chargers confirm at once, REQUEST chargers wait for the host.
+ * Checks run cheapest first; the overlap check runs under a charger lock, and the database
+ * exclusion constraint is the final guard (§8.3 rule 1).
+ */
+export async function createBooking(
+  viewer: Viewer,
+  input: z.output<typeof createBookingSchema>,
+  idempotencyKey: string | undefined,
+  clock: Clock,
+): Promise<CreateBookingResult> {
+  const replay = async (): Promise<CreateBookingResult | null> => {
+    if (!idempotencyKey) return null;
+    const existing = await prisma.booking.findUnique({
+      where: { userId_idempotencyKey: { userId: viewer.userId, idempotencyKey } },
+      include: BOOKING_INCLUDE,
+    });
+    if (!existing) return null;
+    const same =
+      existing.chargerId === input.chargerId &&
+      existing.startAt.getTime() === input.startAt.getTime() &&
+      existing.endAt.getTime() === input.endAt.getTime();
+    if (!same) {
+      throw businessRule('This Idempotency-Key was already used for a different booking.');
+    }
+    return { booking: toBookingDto(existing, 'DRIVER', clock.now()), created: false };
+  };
+  const earlier = await replay();
+  if (earlier) return earlier;
+
+  const now = clock.now();
+  const { charger, policy, restrictedUntil, status, estimatedAmount } = await prepareBooking(
+    viewer,
+    input,
+    now,
+  );
 
   try {
     const row = await prisma.$transaction(async (tx) => {
@@ -233,13 +260,7 @@ export async function createBooking(
           idempotencyKey: idempotencyKey ?? null,
           pricingModelSnapshot: charger.pricingModel,
           unitPriceSnapshot: charger.priceAmount,
-          estimatedAmount: estimateBookingAmount({
-            pricingModel: charger.pricingModel,
-            priceAmount: charger.priceAmount,
-            minutes,
-            chargerPowerKw: charger.powerKw.toNumber(),
-            vehicleMaxKw,
-          }),
+          estimatedAmount,
           commissionPctSnapshot: policy.commissionPct,
           policySnapshot: policy,
           hostRespondBy: status === 'PENDING' ? hostRespondBy(now, input.startAt, policy) : null,

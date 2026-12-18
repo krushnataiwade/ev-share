@@ -23,7 +23,13 @@ describe('parseEnv', () => {
       GEOCODER_USER_AGENT: 'EVShare/0.1 (development build)',
       GEOCODER_URL: 'https://nominatim.openstreetmap.org',
       RATE_LIMIT_ENABLED: true,
+      GEMINI_MODEL: 'gemini-3.5-flash-lite',
     });
+  });
+
+  it('treats a blank Gemini key as not set and rejects a too-short one', () => {
+    expect(parseEnv({ ...valid, GEMINI_API_KEY: '' }).GEMINI_API_KEY).toBeUndefined();
+    expect(() => parseEnv({ ...valid, GEMINI_API_KEY: 'short' })).toThrow(/GEMINI_API_KEY/);
   });
 
   it('requires a JWT secret of at least 32 characters', () => {

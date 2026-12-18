@@ -53,6 +53,20 @@ const EnvSchema = z
      */
     GEOCODER_USER_AGENT: z.string().trim().min(5).default(DEV_GEOCODER_USER_AGENT),
     GEOCODER_URL: z.url().default('https://nominatim.openstreetmap.org'),
+    /**
+     * ChargeMate's AI provider (Google Gemini). Without a key the API runs normally and the
+     * assistant answers 503. Secret: only in apps/api/.env, never in code, logs or commits.
+     */
+    GEMINI_API_KEY: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(20, 'looks too short for a Gemini API key').optional(),
+    ),
+    /** A fast model; Flash-Lite has the largest free daily quota. */
+    GEMINI_MODEL: z
+      .string()
+      .trim()
+      .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id such as gemini-3.5-flash-lite')
+      .default('gemini-3.5-flash-lite'),
     /** Set to "false" to disable rate limiting (automated tests only). */
     RATE_LIMIT_ENABLED: z
       .enum(['true', 'false'])

@@ -1,5 +1,6 @@
 import type { ApiFailure } from '@ev-share/shared';
 import type { Request, RequestHandler, Response } from 'express';
+import { ASSISTANT_MESSAGES_PER_MINUTE } from '@ev-share/shared';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 export interface RateLimiters {
@@ -10,6 +11,8 @@ export interface RateLimiters {
   register: RequestHandler;
   /** Address search: 30 per minute per IP (it costs an upstream call when not cached). */
   geocode: RequestHandler;
+  /** ChargeMate: 20 messages per minute per signed-in user (runs after requireAuth). */
+  assistant: RequestHandler;
 }
 
 function sendRateLimited(req: Request, res: Response): void {
@@ -29,7 +32,13 @@ const passThrough: RequestHandler = (_req, _res, next) => next();
 /** Builds the limiters. Disabled limiters pass every request through (tests only). */
 export function createRateLimiters(enabled: boolean): RateLimiters {
   if (!enabled) {
-    return { global: passThrough, login: passThrough, register: passThrough, geocode: passThrough };
+    return {
+      global: passThrough,
+      login: passThrough,
+      register: passThrough,
+      geocode: passThrough,
+      assistant: passThrough,
+    };
   }
   const common = {
     standardHeaders: 'draft-8' as const,
@@ -51,5 +60,11 @@ export function createRateLimiters(enabled: boolean): RateLimiters {
     }),
     register: rateLimit({ ...common, windowMs: 60_000, limit: 5, keyGenerator: ip }),
     geocode: rateLimit({ ...common, windowMs: 60_000, limit: 30, keyGenerator: ip }),
+    assistant: rateLimit({
+      ...common,
+      windowMs: 60_000,
+      limit: ASSISTANT_MESSAGES_PER_MINUTE,
+      keyGenerator: (req) => `user:${req.auth?.userId ?? ip(req)}`,
+    }),
   };
 }
