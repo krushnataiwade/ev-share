@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { BlocksEditor } from '@/features/bookings/components/BlocksEditor';
 import { ChargerPhotos } from '../components/ChargerPhotos';
 import { ChargerStatusBadge } from '../components/ChargerStatusBadge';
 import { ScheduleEditor } from '../components/ScheduleEditor';
@@ -227,6 +228,21 @@ export function ManageChargerPage() {
               setRules.mutate({ id: data.id, rules }, { onSuccess: onSaved })
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>Closed times</h2>
+          </CardTitle>
+          <CardDescription>
+            Holidays or repairs: drivers cannot book these times. Existing bookings are not touched;
+            cancel those first.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <BlocksEditor chargerId={data.id} timezone={data.timezone} />
         </CardContent>
       </Card>
 

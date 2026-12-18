@@ -1,4 +1,10 @@
-import type { AuthSession, AuthUser, ChargerDto, ChargerSummaryDto } from '@ev-share/shared';
+import type {
+  AuthSession,
+  AuthUser,
+  BookingDto,
+  ChargerDto,
+  ChargerSummaryDto,
+} from '@ev-share/shared';
 
 export const testUser: AuthUser = {
   id: '0b6f6a3e-8f1c-4f7a-9a7e-2f4c1d2e3f40',
@@ -95,4 +101,55 @@ export const testSummary: ChargerSummaryDto = {
   host: { displayName: 'Asha', verificationStatus: 'UNVERIFIED' },
   verificationStatus: 'UNVERIFIED',
   isDemo: false,
+};
+
+/** A confirmed one-hour booking of testCharger, Mon 21 Dec 2026, 6–7 pm in India. */
+export const testBooking: BookingDto = {
+  id: 'b0c1d2e3-f4a5-4b6c-8d7e-9f0a1b2c3d4e',
+  status: 'CONFIRMED',
+  startAt: '2026-12-21T12:30:00.000Z',
+  endAt: '2026-12-21T13:30:00.000Z',
+  charger: {
+    id: testCharger.id,
+    title: testCharger.title,
+    locality: testCharger.locality,
+    city: testCharger.city,
+    timezone: 'Asia/Kolkata',
+    chargerType: 'AC',
+    powerKw: 7.4,
+    coverImageUrl: null,
+    host: { id: testCharger.host.id, displayName: testCharger.host.displayName },
+  },
+  driver: { id: testUser.id, name: testUser.name },
+  vehicle: null,
+  pricingModel: 'PER_HOUR',
+  unitPrice: 8000,
+  estimatedAmount: 8000,
+  currency: 'INR',
+  hostRespondBy: null,
+  respondedAt: '2026-12-20T10:00:00.000Z',
+  cancelledAt: null,
+  cancelledBy: null,
+  cancellationReason: null,
+  cancellationNote: null,
+  isLateCancellation: false,
+  viewerRole: 'DRIVER',
+  location: {
+    addressLine: 'B-204, Green Meadows, Baner Road',
+    postalCode: '411045',
+    latitude: 18.559,
+    longitude: 73.7868,
+    accessInstructions: 'Ask the guard for bay 14.',
+  },
+  events: [
+    {
+      fromStatus: null,
+      toStatus: 'CONFIRMED',
+      actorType: 'USER',
+      note: null,
+      createdAt: '2026-12-20T10:00:00.000Z',
+    },
+  ],
+  isDemo: false,
+  createdAt: '2026-12-20T10:00:00.000Z',
 };

@@ -1,5 +1,5 @@
 import { AMENITY_LABELS, type ChargerDto, CONNECTORS, WEEKDAYS } from '@ev-share/shared';
-import { BadgeCheck, CalendarClock, Lock, MapPin, PlugZap, ShieldAlert, Zap } from 'lucide-react';
+import { BadgeCheck, Lock, MapPin, PlugZap, ShieldAlert, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { FormError } from '@/components/form';
@@ -7,6 +7,7 @@ import { PageLoading } from '@/components/PageLoading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { BookingForm } from '@/features/bookings/components/BookingForm';
 import { assetUrl } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth';
 import { ApproximateAreaMap } from '../components/ApproximateAreaMap';
@@ -115,13 +116,7 @@ function BookingCard({ charger }: { charger: ChargerDto }) {
               : 'the host approves each request'}
           </p>
         </div>
-        <Button disabled className="w-full">
-          <CalendarClock aria-hidden="true" />
-          {charger.bookingMode === 'INSTANT' ? 'Book' : 'Request to book'}
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          Booking opens in the next update. No payments are taken yet; all amounts are estimates.
-        </p>
+        <BookingForm charger={charger} />
       </CardContent>
     </Card>
   );
@@ -173,7 +168,8 @@ export function ChargerDetailPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* One booking card: after the title on phones, a sticky sidebar on wide screens. */}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Gallery charger={data} />
 
@@ -198,11 +194,16 @@ export function ChargerDetailPage() {
               {data.isDemo && <Badge variant="outline">Demo listing</Badge>}
             </div>
           </div>
+        </div>
 
-          <div className="lg:hidden">
-            <BookingCard charger={data} />
-          </div>
+        <aside
+          aria-label="Book this charger"
+          className="min-w-0 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start"
+        >
+          <BookingCard charger={data} />
+        </aside>
 
+        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1">
           <Section title="About this charger">
             <p className="text-sm whitespace-pre-line">{data.description}</p>
             <p className="mt-4 flex items-center gap-2 text-sm">
@@ -276,12 +277,6 @@ export function ChargerDetailPage() {
             )}
           </Section>
         </div>
-
-        <aside className="hidden lg:block">
-          <div className="sticky top-4">
-            <BookingCard charger={data} />
-          </div>
-        </aside>
       </div>
     </div>
   );

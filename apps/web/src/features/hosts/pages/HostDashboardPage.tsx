@@ -1,9 +1,10 @@
 import { CONNECTORS, type ChargerDto } from '@ev-share/shared';
-import { ChevronRight, Loader2, MapPin, Plus, PlugZap } from 'lucide-react';
+import { ChevronRight, Inbox, Loader2, MapPin, Plus, PlugZap } from 'lucide-react';
 import { Link } from 'react-router';
 import { FormError } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useHostBookings } from '@/features/bookings/hooks';
 import { assetUrl } from '@/lib/api';
 import { ChargerStatusBadge } from '@/features/chargers/components/ChargerStatusBadge';
 import { formatPrice } from '@/features/chargers/format';
@@ -59,6 +60,8 @@ export function HostDashboardPage() {
   const isHost = useIsHost();
   const profile = useHostProfile();
   const chargers = useMyChargers();
+  const pending = useHostBookings('requests', 1, isHost);
+  const requests = pending.data?.meta?.total ?? 0;
 
   if (!isHost) {
     return (
@@ -83,12 +86,21 @@ export function HostDashboardPage() {
             </p>
           )}
         </div>
-        <Button asChild>
-          <Link to="/host/chargers/new">
-            <Plus aria-hidden="true" />
-            Add a charger
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link to="/host/bookings">
+              <Inbox aria-hidden="true" />
+              Bookings
+              {requests > 0 && <Badge>{requests} to answer</Badge>}
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/host/chargers/new">
+              <Plus aria-hidden="true" />
+              Add a charger
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <section className="flex flex-col gap-3" aria-labelledby="my-chargers">

@@ -1,7 +1,15 @@
 import { Zap } from 'lucide-react';
 import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { UserMenu } from '@/features/auth/components/UserMenu';
+import { NotificationBell } from '@/features/bookings/components/NotificationBell';
 import { ApiStatus } from '@/features/system/components/ApiStatus';
+import { useAuthStore } from '@/stores/auth';
+
+/** The bell only for signed-in users (it polls the unread count). */
+function SignedInBell() {
+  const signedIn = useAuthStore((s) => s.user !== null);
+  return signedIn ? <NotificationBell /> : null;
+}
 
 export function RootLayout() {
   return (
@@ -35,6 +43,7 @@ export function RootLayout() {
                 <span className="hidden sm:inline">Find a charger</span>
               </NavLink>
             </nav>
+            <SignedInBell />
             <UserMenu />
           </div>
         </div>

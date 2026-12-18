@@ -58,6 +58,19 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: 'bookings',
+            lazy: async () => ({
+              Component: (await import('@/features/bookings/pages/MyBookingsPage')).MyBookingsPage,
+            }),
+          },
+          {
+            // Drivers, the charger's host and admins; anyone else gets 404 from the API.
+            path: 'bookings/:id',
+            lazy: async () => ({
+              Component: (await import('@/features/bookings/pages/BookingPage')).BookingPage,
+            }),
+          },
+          {
             // Shows the become-a-host card to users who are not hosts yet.
             path: 'host',
             lazy: async () => ({
@@ -70,6 +83,13 @@ export const router = createBrowserRouter([
       {
         element: <RequireAuth roles={['HOST']} />,
         children: [
+          {
+            path: 'host/bookings',
+            lazy: async () => ({
+              Component: (await import('@/features/bookings/pages/HostBookingsPage'))
+                .HostBookingsPage,
+            }),
+          },
           {
             path: 'host/chargers/new',
             lazy: async () => ({

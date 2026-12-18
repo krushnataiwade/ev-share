@@ -4,8 +4,9 @@ import { vehiclesApi } from './api';
 
 export const vehicleKeys = { all: ['vehicles'] as const };
 
-export function useVehicles() {
-  return useQuery({ queryKey: vehicleKeys.all, queryFn: vehiclesApi.list });
+/** The signed-in user's cars; pass `false` for visitors (the list needs a session). */
+export function useVehicles(enabled = true) {
+  return useQuery({ queryKey: vehicleKeys.all, queryFn: vehiclesApi.list, enabled });
 }
 
 /** Creating, editing or deleting can move the default flag, so the whole list is refetched. */

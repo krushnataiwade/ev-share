@@ -1,4 +1,4 @@
-import { ChevronDown, LogOut, PlugZap, UserRound } from 'lucide-react';
+import { CalendarClock, ChevronDown, Inbox, LogOut, PlugZap, UserRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,9 +41,15 @@ export function UserMenu() {
     // Non-modal: a header menu needs no scroll lock (which also shifts the page sideways).
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="max-w-56">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-w-56"
+          aria-label={`Account menu for ${user.name}`}
+        >
           <UserRound aria-hidden="true" />
-          <span className="truncate">{user.name}</span>
+          {/* Icon only on phones, so the header keeps to one line. */}
+          <span className="hidden truncate sm:inline">{user.name}</span>
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
@@ -59,6 +65,20 @@ export function UserMenu() {
             Account
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/bookings">
+            <CalendarClock aria-hidden="true" />
+            My bookings
+          </Link>
+        </DropdownMenuItem>
+        {user.roles.includes('HOST') && (
+          <DropdownMenuItem asChild>
+            <Link to="/host/bookings">
+              <Inbox aria-hidden="true" />
+              Booking requests
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/host">
             <PlugZap aria-hidden="true" />

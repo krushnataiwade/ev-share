@@ -1,0 +1,61 @@
+import type {
+  AvailabilityBlockDto,
+  AvailabilityBlockInput,
+  BookingDto,
+  BookingScope,
+  CreateBookingInput,
+  FreeSlotsDto,
+  HostBookingScope,
+  NotificationDto,
+} from '@ev-share/shared';
+import { apiPage, apiRequest } from '@/lib/api';
+
+const json = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body !== undefined && { body: JSON.stringify(body) }),
+});
+
+const query = (params: Record<string, string | number | undefined>) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
+
+export const bookingsApi = {
+  freeSlots: (chargerId: string, from?: string, to?: string) =>
+    apiRequest<FreeSlotsDto>(`/chargers/${chargerId}/availability${query({ from, to })}`),
+  /** The key makes a retry (e.g. after a dropped connection) return the same booking. */
+  create: (input: CreateBookingInput, idempotencyKey: string) =>
+    apiRequest<BookingDto>('/bookings', {
+      ...json('POST', input),
+      headers: { 'Idempotency-Key': idempotencyKey },
+    }),
+  get: (id: string) => apiRequest<BookingDto>(`/bookings/${id}`),
+  mine: (scope: BookingScope, page: number) =>
+    apiPage<BookingDto[]>(`/bookings/me${query({ scope, page })}`),
+  forHost: (scope: HostBookingScope, page: number) =>
+    apiPage<BookingDto[]>(`/hosts/me/bookings${query({ scope, page })}`),
+  approve: (id: string, note?: string) =>
+    apiRequest<BookingDto>(`/bookings/${id}/approve`, json('POST', { note })),
+  reject: (id: string, note?: string) =>
+    apiRequest<BookingDto>(`/bookings/${id}/reject`, json('POST', { note })),
+  cancel: (id: string, note?: string) =>
+    apiRequest<BookingDto>(`/bookings/${id}/cancel`, json('POST', { note })),
+  blocks: (chargerId: string) =>
+    apiRequest<AvailabilityBlockDto[]>(`/chargers/${chargerId}/blocks`),
+  addBlock: (chargerId: string, input: AvailabilityBlockInput) =>
+    apiRequest<AvailabilityBlockDto>(`/chargers/${chargerId}/blocks`, json('POST', input)),
+  removeBlock: (chargerId: string, blockId: string) =>
+    apiRequest<void>(`/chargers/${chargerId}/blocks/${blockId}`, { method: 'DELETE' }),
+};
+
+export const notificationsApi = {
+  list: (page = 1, limit = 8) =>
+    apiPage<NotificationDto[]>(`/notifications${query({ page, limit })}`),
+  unreadCount: () => apiRequest<{ count: number }>('/notifications/unread-count'),
+  markRead: (id: string) => apiRequest<NotificationDto>(`/notifications/${id}/read`, json('POST')),
+  markAllRead: () => apiRequest<{ updated: number }>('/notifications/read-all', json('POST')),
+};
