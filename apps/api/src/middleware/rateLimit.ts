@@ -8,6 +8,8 @@ export interface RateLimiters {
   login: RequestHandler;
   /** Registration: 5 per minute per IP. */
   register: RequestHandler;
+  /** Address search: 30 per minute per IP (it costs an upstream call when not cached). */
+  geocode: RequestHandler;
 }
 
 function sendRateLimited(req: Request, res: Response): void {
@@ -27,7 +29,7 @@ const passThrough: RequestHandler = (_req, _res, next) => next();
 /** Builds the limiters. Disabled limiters pass every request through (tests only). */
 export function createRateLimiters(enabled: boolean): RateLimiters {
   if (!enabled) {
-    return { global: passThrough, login: passThrough, register: passThrough };
+    return { global: passThrough, login: passThrough, register: passThrough, geocode: passThrough };
   }
   const common = {
     standardHeaders: 'draft-8' as const,
@@ -48,5 +50,6 @@ export function createRateLimiters(enabled: boolean): RateLimiters {
       },
     }),
     register: rateLimit({ ...common, windowMs: 60_000, limit: 5, keyGenerator: ip }),
+    geocode: rateLimit({ ...common, windowMs: 60_000, limit: 30, keyGenerator: ip }),
   };
 }

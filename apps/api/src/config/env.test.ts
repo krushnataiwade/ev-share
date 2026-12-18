@@ -20,6 +20,8 @@ describe('parseEnv', () => {
       BCRYPT_COST: 12,
       COOKIE_SAME_SITE: 'lax',
       UPLOAD_DIR: 'uploads',
+      GEOCODER_USER_AGENT: 'EVShare/0.1 (development build)',
+      GEOCODER_URL: 'https://nominatim.openstreetmap.org',
       RATE_LIMIT_ENABLED: true,
     });
   });

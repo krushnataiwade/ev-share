@@ -1,0 +1,126 @@
+import {
+  boundingBox,
+  type ChargerSearchQuery,
+  type ChargerSummaryDto,
+  haversineMeters,
+  type PageMeta,
+} from '@ev-share/shared';
+import type { Prisma } from '../../generated/prisma/client';
+import { prisma } from '../../lib/prisma';
+
+/**
+ * Upper bound on chargers read for one search. The bounding box keeps this small; if a dense
+ * city ever exceeds it, results would be cut off, so it is logged as a scaling signal.
+ */
+export const MAX_CANDIDATES = 2000;
+
+const SUMMARY_SELECT = {
+  id: true,
+  title: true,
+  locality: true,
+  city: true,
+  approxLatitude: true,
+  approxLongitude: true,
+  chargerType: true,
+  powerKw: true,
+  connectorTypes: true,
+  pricingModel: true,
+  priceAmount: true,
+  bookingMode: true,
+  verificationStatus: true,
+  isDemo: true,
+  images: { select: { url: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], take: 1 },
+  host: { select: { hostProfile: { select: { displayName: true, verificationStatus: true } } } },
+} satisfies Prisma.ChargerSelect;
+
+type SummaryRow = Prisma.ChargerGetPayload<{ select: typeof SUMMARY_SELECT }>;
+
+/** An hour of charging at full charger power, so per-hour and per-kWh prices compare. */
+export const estimatedHourlyCost = (row: {
+  pricingModel: 'PER_HOUR' | 'PER_KWH';
+  priceAmount: number;
+  powerKw: number;
+}) =>
+  row.pricingModel === 'PER_HOUR' ? row.priceAmount : Math.round(row.priceAmount * row.powerKw);
+
+function toSummary(row: SummaryRow, distanceM: number): ChargerSummaryDto {
+  const powerKw = row.powerKw.toNumber();
+  return {
+    id: row.id,
+    title: row.title,
+    locality: row.locality,
+    city: row.city,
+    approxLatitude: row.approxLatitude.toNumber(),
+    approxLongitude: row.approxLongitude.toNumber(),
+    distanceKm: Math.round(distanceM / 100) / 10,
+    chargerType: row.chargerType,
+    powerKw,
+    connectorTypes: row.connectorTypes,
+    pricingModel: row.pricingModel,
+    priceAmount: row.priceAmount,
+    estimatedHourlyCostPaise: estimatedHourlyCost({ ...row, powerKw }),
+    bookingMode: row.bookingMode,
+    coverImageUrl: row.images[0]?.url ?? null,
+    host: {
+      displayName: row.host.hostProfile?.displayName ?? 'Host',
+      verificationStatus: row.host.hostProfile?.verificationStatus ?? 'UNVERIFIED',
+    },
+    verificationStatus: row.verificationStatus,
+    isDemo: row.isDemo,
+  };
+}
+
+/**
+ * Published chargers around a point. Distances are measured to each charger's public,
+ * approximate location: measuring to the exact one would let anyone pin a home down by
+ * searching from a few places (ADR-12).
+ */
+export async function searchChargers(
+  query: ChargerSearchQuery,
+): Promise<{ items: ChargerSummaryDto[]; meta: PageMeta; truncated: boolean }> {
+  const center = { latitude: query.lat, longitude: query.lng };
+  const radiusM = query.radiusKm * 1000;
+  const box = boundingBox(center, radiusM);
+
+  const rows = await prisma.charger.findMany({
+    where: {
+      status: 'ACTIVE',
+      host: { status: 'ACTIVE' },
+      approxLatitude: { gte: box.minLatitude, lte: box.maxLatitude },
+      approxLongitude: { gte: box.minLongitude, lte: box.maxLongitude },
+      ...(query.connector && { connectorTypes: { has: query.connector } }),
+      ...(query.chargerType && { chargerType: query.chargerType }),
+      ...(query.minPowerKw !== undefined && { powerKw: { gte: query.minPowerKw } }),
+      ...(query.pricingModel && { pricingModel: query.pricingModel }),
+      ...(query.maxPrice !== undefined && { priceAmount: { lte: query.maxPrice } }),
+    },
+    select: SUMMARY_SELECT,
+    take: MAX_CANDIDATES + 1,
+  });
+  const truncated = rows.length > MAX_CANDIDATES;
+
+  const found = rows
+    .slice(0, MAX_CANDIDATES)
+    .map((row) => {
+      const distanceM = haversineMeters(center, {
+        latitude: row.approxLatitude.toNumber(),
+        longitude: row.approxLongitude.toNumber(),
+      });
+      return { summary: toSummary(row, distanceM), distanceM };
+    })
+    .filter(({ distanceM }) => distanceM <= radiusM);
+
+  found.sort((a, b) =>
+    query.sort === 'price'
+      ? a.summary.estimatedHourlyCostPaise - b.summary.estimatedHourlyCostPaise ||
+        a.distanceM - b.distanceM
+      : a.distanceM - b.distanceM || a.summary.id.localeCompare(b.summary.id),
+  );
+
+  const start = (query.page - 1) * query.limit;
+  return {
+    items: found.slice(start, start + query.limit).map(({ summary }) => summary),
+    meta: { page: query.page, limit: query.limit, total: found.length },
+    truncated,
+  };
+}

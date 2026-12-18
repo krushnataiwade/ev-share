@@ -177,7 +177,7 @@ model Charger {
   availabilityRules AvailabilityRule[]
 
   @@index([status])
-  @@index([latitude, longitude])
+  @@index([status, approxLatitude, approxLongitude])
   @@index([hostId])
   @@index([connectorTypes], type: Gin)
 }

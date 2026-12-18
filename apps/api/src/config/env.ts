@@ -4,6 +4,8 @@ import { z } from 'zod';
  * Environment variables, validated once at startup. The API refuses to boot with an
  * invalid environment instead of failing later in a confusing way (PROJECT_CONTEXT §14).
  */
+const DEV_GEOCODER_USER_AGENT = 'EVShare/0.1 (development build)';
+
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -45,6 +47,12 @@ const EnvSchema = z
      * Relative paths are resolved from the API's working directory. Kept out of git.
      */
     UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
+    /**
+     * Identifies EV Share to the Nominatim geocoder (its usage policy requires an app name and,
+     * in production, a contact such as a project URL). Never a personal email in code.
+     */
+    GEOCODER_USER_AGENT: z.string().trim().min(5).default(DEV_GEOCODER_USER_AGENT),
+    GEOCODER_URL: z.url().default('https://nominatim.openstreetmap.org'),
     /** Set to "false" to disable rate limiting (automated tests only). */
     RATE_LIMIT_ENABLED: z
       .enum(['true', 'false'])
@@ -58,6 +66,13 @@ const EnvSchema = z
           code: 'custom',
           path: ['BCRYPT_COST'],
           message: 'must be at least 12 in production',
+        });
+      }
+      if (env.GEOCODER_USER_AGENT === DEV_GEOCODER_USER_AGENT) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GEOCODER_USER_AGENT'],
+          message: 'must name the deployment and a contact URL in production',
         });
       }
       if (!env.RATE_LIMIT_ENABLED) {

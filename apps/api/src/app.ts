@@ -10,8 +10,12 @@ import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { authRouter } from './modules/auth/auth.routes';
 import { chargersRouter } from './modules/chargers/chargers.routes';
+import { estimatesRouter } from './modules/estimates/estimates.routes';
+import { createNominatimGeocoder, type Geocoder } from './modules/geocode/geocoder';
+import { geocodeRouter } from './modules/geocode/geocode.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { hostsRouter } from './modules/hosts/hosts.routes';
+import { searchRouter } from './modules/search/search.routes';
 import { usersRouter } from './modules/users/users.routes';
 
 export interface AppDependencies {
@@ -19,6 +23,8 @@ export interface AppDependencies {
   pingDatabase?: () => Promise<unknown>;
   /** Overrides RATE_LIMIT_ENABLED (tests switch limits on only where they test them). */
   rateLimitEnabled?: boolean;
+  /** Address search provider. Tests pass a fake so they never call Nominatim. */
+  geocoder?: Geocoder;
 }
 
 /**
@@ -28,6 +34,10 @@ export interface AppDependencies {
 export function createApp({
   pingDatabase = () => prisma.$queryRaw`SELECT 1`,
   rateLimitEnabled = env.RATE_LIMIT_ENABLED,
+  geocoder = createNominatimGeocoder({
+    userAgent: env.GEOCODER_USER_AGENT,
+    baseUrl: env.GEOCODER_URL,
+  }),
 }: AppDependencies = {}): Express {
   const app = express();
   const limiters = createRateLimiters(rateLimitEnabled);
@@ -58,7 +68,10 @@ export function createApp({
   api.use(authRouter(limiters));
   api.use(usersRouter());
   api.use(hostsRouter());
+  api.use(searchRouter()); // before chargersRouter: /chargers/search is not a charger id
   api.use(chargersRouter());
+  api.use(estimatesRouter());
+  api.use(geocodeRouter(geocoder, limiters.geocode));
   app.use('/api/v1', api);
 
   app.use(notFoundHandler);
