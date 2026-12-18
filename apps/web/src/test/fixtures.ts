@@ -4,6 +4,7 @@ import type {
   BookingDto,
   ChargerDto,
   ChargerSummaryDto,
+  SessionDto,
 } from '@ev-share/shared';
 
 export const testUser: AuthUser = {
@@ -133,6 +134,11 @@ export const testBooking: BookingDto = {
   cancellationReason: null,
   cancellationNote: null,
   isLateCancellation: false,
+  checkedInAt: null,
+  completedAt: null,
+  checkInOpensAt: '2026-12-21T12:15:00.000Z',
+  checkInClosesAt: '2026-12-21T12:45:00.000Z',
+  session: null,
   viewerRole: 'DRIVER',
   location: {
     addressLine: 'B-204, Green Meadows, Baner Road',
@@ -152,4 +158,28 @@ export const testBooking: BookingDto = {
   ],
   isDemo: false,
   createdAt: '2026-12-20T10:00:00.000Z',
+};
+
+/** A simulated scooter session on testBooking, 60× demo speed, one simulated hour in. */
+export const testChargingSession: SessionDto = {
+  id: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f',
+  bookingId: testBooking.id,
+  mode: 'SIMULATED',
+  dataSource: 'SIMULATED',
+  status: 'ACTIVE',
+  simulationSpeed: 60,
+  startedAt: '2026-12-21T12:30:00.000Z',
+  endedAt: null,
+  endReason: null,
+  finishesAt: '2026-12-21T12:33:55.000Z',
+  assumedPowerKw: 0.58,
+  efficiency: 0.9,
+  battery: { capacityKwh: 3.4, startSocPct: 20, targetSocPct: 80 },
+  progress: {
+    simulatedMinutes: 60,
+    energyToBatteryKwh: 0.522,
+    energyFromGridKwh: 0.58,
+    socPct: 35.4,
+    amount: 8000,
+  },
 };

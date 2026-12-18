@@ -117,8 +117,8 @@ export function VehicleForm({
           label="Max AC power (kW)"
           type="number"
           inputMode="decimal"
-          step="0.1"
-          hint="The on-board charger limit."
+          step="0.01"
+          hint="The on-board or portable charger limit (580 W = 0.58)."
           error={errors.maxAcKw?.message}
           {...register('maxAcKw', { setValueAs: toNumber })}
         />

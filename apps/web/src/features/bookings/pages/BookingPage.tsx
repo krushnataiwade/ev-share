@@ -1,13 +1,15 @@
 import { type BookingDto, formatInstant } from '@ev-share/shared';
 import { Car, Clock, KeyRound, MapPin, ReceiptIndianRupee } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { FormError } from '@/components/form';
 import { PageLoading } from '@/components/PageLoading';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/features/chargers/format';
 import { BookingActions } from '../components/BookingActions';
+import { CheckInCard, ScannedPassCard } from '../components/CheckInCard';
+import { SessionCard } from '../components/SessionCard';
 import { BOOKING_STATUS_LABELS, BOOKING_STATUS_TONE, bookingAmount, bookingTime } from '../format';
 import { useBooking } from '../hooks';
 
@@ -39,7 +41,13 @@ function StatusMessage({ booking }: { booking: BookingDto }) {
         </p>
       );
     case 'CHECKED_IN':
-      return <p>Checked in. Charging time runs until the end of the booking.</p>;
+      return (
+        <p>
+          {isHost
+            ? `${booking.driver.name} is checked in until the end of the booking.`
+            : 'You are checked in. Start charging below and check out when you leave.'}
+        </p>
+      );
     case 'COMPLETED':
       return <p>This booking has ended.</p>;
     case 'CANCELLED':
@@ -97,6 +105,8 @@ function Fact({ icon, label, children }: { icon: ReactNode; label: string; child
 export function BookingPage() {
   const { id = '' } = useParams();
   const query = useBooking(id);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scannedPass = searchParams.get('pass');
 
   if (query.isPending) return <PageLoading label="Loading booking…" />;
   if (query.isError) {
@@ -144,6 +154,16 @@ export function BookingPage() {
           <BookingActions booking={booking} />
         </CardContent>
       </Card>
+
+      {scannedPass && isHost && booking.status === 'CONFIRMED' && (
+        <ScannedPassCard
+          booking={booking}
+          token={scannedPass}
+          onDone={() => setSearchParams({}, { replace: true })}
+        />
+      )}
+      <CheckInCard booking={booking} />
+      <SessionCard booking={booking} />
 
       {location && (
         <Card>

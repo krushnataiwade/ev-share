@@ -2,11 +2,14 @@ import type {
   AvailabilityBlockDto,
   AvailabilityBlockInput,
   BookingDto,
+  BookingPassDto,
   BookingScope,
+  CheckInInput,
   CreateBookingInput,
   FreeSlotsDto,
   HostBookingScope,
   NotificationDto,
+  StartSessionInput,
 } from '@ev-share/shared';
 import { apiPage, apiRequest } from '@/lib/api';
 
@@ -44,6 +47,16 @@ export const bookingsApi = {
     apiRequest<BookingDto>(`/bookings/${id}/reject`, json('POST', { note })),
   cancel: (id: string, note?: string) =>
     apiRequest<BookingDto>(`/bookings/${id}/cancel`, json('POST', { note })),
+  /** A new check-in pass; any earlier pass of this booking stops working. */
+  pass: (id: string) => apiRequest<BookingPassDto>(`/bookings/${id}/pass`, json('POST')),
+  checkIn: (id: string, input: CheckInInput) =>
+    apiRequest<BookingDto>(`/bookings/${id}/check-in`, json('POST', input)),
+  checkOut: (id: string) => apiRequest<BookingDto>(`/bookings/${id}/check-out`, json('POST')),
+  reportAccessFailure: (id: string, note: string) =>
+    apiRequest<BookingDto>(`/bookings/${id}/report-access-failure`, json('POST', { note })),
+  startSession: (id: string, input: StartSessionInput) =>
+    apiRequest<BookingDto>(`/bookings/${id}/session`, json('POST', input)),
+  stopSession: (id: string) => apiRequest<BookingDto>(`/bookings/${id}/session/stop`, json('POST')),
   blocks: (chargerId: string) =>
     apiRequest<AvailabilityBlockDto[]>(`/chargers/${chargerId}/blocks`),
   addBlock: (chargerId: string, input: AvailabilityBlockInput) =>

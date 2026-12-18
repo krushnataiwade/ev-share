@@ -2,12 +2,15 @@ import type {
   AvailabilityBlockInput,
   BookingDto,
   BookingScope,
+  CheckInInput,
   CreateBookingInput,
   HostBookingScope,
+  StartSessionInput,
 } from '@ev-share/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth';
 import { bookingsApi, notificationsApi } from './api';
+import { checkInPhase } from './checkIn';
 
 export const bookingKeys = {
   all: ['bookings'] as const,
@@ -36,8 +39,18 @@ export function useFreeSlots(chargerId: string, enabled = true) {
   });
 }
 
+/** Polls every 3 s while a simulated session runs; the server computes the progress (§13). */
 export function useBooking(id: string) {
-  return useQuery({ queryKey: bookingKeys.detail(id), queryFn: () => bookingsApi.get(id) });
+  return useQuery({
+    queryKey: bookingKeys.detail(id),
+    queryFn: () => bookingsApi.get(id),
+    // Also every 5 s during check-in, so the driver sees the host's check-in by code.
+    refetchInterval: ({ state: { data } }) => {
+      if (data?.session?.status === 'ACTIVE') return 3000;
+      if (data?.status === 'CONFIRMED' && checkInPhase(data, Date.now()) === 'open') return 5000;
+      return false;
+    },
+  });
 }
 
 export function useMyBookings(scope: BookingScope, page: number) {
@@ -87,6 +100,39 @@ export function useBookingAction() {
       bookingsApi[action](id, note),
     onSuccess: afterChange,
   });
+}
+
+/** Shown once: the token and code are not stored in readable form. */
+export function usePass() {
+  return useMutation({ mutationFn: (id: string) => bookingsApi.pass(id) });
+}
+
+/** Check-in, check-out, access problems and the charging session: each returns the booking. */
+export function useBookingStep() {
+  const afterChange = useAfterBookingChange();
+  const options = { onSuccess: afterChange };
+  return {
+    checkIn: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: CheckInInput }) =>
+        bookingsApi.checkIn(id, input),
+      ...options,
+    }),
+    checkOut: useMutation({ mutationFn: (id: string) => bookingsApi.checkOut(id), ...options }),
+    reportAccessFailure: useMutation({
+      mutationFn: ({ id, note }: { id: string; note: string }) =>
+        bookingsApi.reportAccessFailure(id, note),
+      ...options,
+    }),
+    startSession: useMutation({
+      mutationFn: ({ id, input }: { id: string; input: StartSessionInput }) =>
+        bookingsApi.startSession(id, input),
+      ...options,
+    }),
+    stopSession: useMutation({
+      mutationFn: (id: string) => bookingsApi.stopSession(id),
+      ...options,
+    }),
+  };
 }
 
 export function useBlocks(chargerId: string) {
