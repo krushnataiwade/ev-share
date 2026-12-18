@@ -3,7 +3,7 @@
 > **Read this file and TASKS.md at the start of every session.** It is the single source of truth for product scope, architecture and decisions. Documentation describes intent; always verify actual code state before assuming something works.
 
 **Current phase:** Phase 2 — Authentication (next). Phase 1 completed 2026-12-17.
-**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 built and tested: host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules, charger photos (re-encoded, metadata stripped); hosting dashboard, 4-step charger form with a map pin picker, schedule editor, photo manager. Phase 4 built and tested: charging estimator (shared pure function and public endpoint), charger search, cached geocode proxy; "Find a charger" page with place search, filters, map and list; public charger page with the cost calculator and an approximate area map. Phase 5 (bookings) comes next.
+**Code status:** Phases 1–2 built and tested: monorepo, shared package, API (health, authentication with rotating refresh tokens, profile, vehicles), web app (landing page, sign-in/registration, account page with profile, vehicles and password), CI workflow. Phase 3 built and tested: host profiles, charger listings with private-detail gating and an approximate public location, weekly schedules, publish rules, charger photos (re-encoded, metadata stripped); hosting dashboard, 4-step charger form with a map pin picker, schedule editor, photo manager. Phase 4 built and tested: charging estimator (shared pure function and public endpoint), charger search, cached geocode proxy; "Find a charger" page with place search, filters, map and list; public charger page with the cost calculator and an approximate area map. Phase 5 built and tested: free slots, closed times, bookings (exclusion constraint, charger lock, idempotent create, INSTANT/REQUEST, accept/decline, cancel with attribution), lazy settling plus a 60 s sweeper, no-show restriction, in-app notifications; booking card on the charger page, booking page, My bookings, host booking requests, notification bell. Phase 6 (check-in and simulated charging) comes next.
 **Last updated:** 2026-12-17
 
 ---
@@ -326,7 +326,7 @@ In plain words: *"For the same charger, no two active bookings may have overlapp
 
 **Favorite**: userId + chargerId (composite PK), createdAt.
 
-**Notification**: id, userId, type, title, body, data `Json?` (e.g. bookingId), readAt?, createdAt. Index (userId, readAt, createdAt).
+**Notification**: id, userId, type, title, body, bookingId? → Booking (set null on delete), readAt?, createdAt. Index (userId, readAt, createdAt). *Built in Phase 5 with a typed `bookingId` column instead of `data Json`, since every notification so far is about a booking.*
 
 **Report**: id, reporterId, chargerId?, bookingId?, reviewId?, category, description, status, resolvedById?, resolutionNote?, resolvedAt?, timestamps. Index (status, createdAt), (chargerId, category, createdAt).
 
@@ -373,9 +373,9 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | POST | /chargers | H | Creates DRAFT |
-| GET | /chargers/:id | P | Public fields + approx location + Trust panel; exact address/access only for O, A or user with CONFIRMED/CHECKED_IN booking (booking part arrives in Phase 5). Response has `privateDetails: null` for everyone else. Unpublished chargers answer 404 to all but O/A. An invalid Bearer token answers 401 (no silent downgrade to the public view) |
+| GET | /chargers/:id | P | Public fields + approx location + Trust panel; exact address/access only for O, A or user with CONFIRMED/CHECKED_IN booking (booking part built in Phase 5). Response has `privateDetails: null` for everyone else. Unpublished chargers answer 404 to all but O/A. An invalid Bearer token answers 401 (no silent downgrade to the public view) |
 | PATCH | /chargers/:id | O/A | Price changes don't affect existing bookings (snapshots). Another host's live charger: 403; another host's unpublished charger: 404 |
-| POST | /chargers/:id/publish · /deactivate | O | DRAFT/INACTIVE → ACTIVE requires ≥1 availability rule (422 otherwise; SUSPENDED: 422; already ACTIVE: 409) and sets hostConfirmedAvailableAt. ACTIVE → INACTIVE; handling of upcoming bookings arrives in Phase 5 |
+| POST | /chargers/:id/publish · /deactivate | O | DRAFT/INACTIVE → ACTIVE requires ≥1 availability rule (422 otherwise; SUSPENDED: 422; already ACTIVE: 409) and sets hostConfirmedAvailableAt. ACTIVE → INACTIVE; upcoming bookings stand and the host cancels them one by one (Phase 5) |
 | POST | /chargers/:id/images · DELETE /chargers/:id/images/:imageId | O | multipart field `images` (up to 8 per request), jpeg/png/webp ≤ 5 MB each, max 8 per charger (422; checked under a row lock); upload: host only, delete: host or admin; both return the charger; files served at `/api/v1/files/…` in development |
 | POST | /chargers/:id/confirm-availability | O | Sets hostConfirmedAvailableAt = now |
 
@@ -401,6 +401,10 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 | POST | /bookings/:id/check-in | O(user) or host | {token}; single use; window enforced |
 | POST | /bookings/:id/check-out | O(user) | CHECKED_IN → COMPLETED (ends session if active) |
 | POST | /bookings/:id/report-access-failure | O(user) | Within check-in window; creates report, cancels with ACCESS_FAILURE |
+| GET | /hosts/me/bookings | HOST | `scope` = requests, upcoming or past; paged; bookings on the host's own chargers |
+
+- *Built in Phase 5:* create, `GET /bookings/me?scope=upcoming|past`, `GET /hosts/me/bookings`, `GET /bookings/:id`, approve, reject and cancel (pass, check-in, check-out and access failure arrive in Phase 6). Booking and closed-time creation lock the charger row (`SELECT … FOR UPDATE`) and check overlaps inside the lock; the exclusion constraint is the last guard (409 `SLOT_UNAVAILABLE`). The same `Idempotency-Key` from the same user returns the original booking with 200, also for parallel retries. Status changes are conditional updates (`where status = from`) written with their BookingEvent and notifications in one transaction. Due changes (EXPIRED, NO_SHOW, COMPLETED) are applied before every read and by a 60 s sweeper. Policy defaults live in shared `DEFAULT_BOOKING_POLICY`; PlatformConfig key `booking.policy` may override them, and each booking stores the values in force. Hosts see the driver's name only.
+- *Availability built in Phase 5:* free slots are the weekly rules expanded in the charger's time zone (a night across midnight joins up) minus closed times and active bookings, from now + 30 min rounded up to the grid, at most 14 days and never past the booking horizon. `GET /chargers/:id/blocks` (O) lists closed times. Hiding a charger keeps its bookings; the host cancels them one by one.
 
 **Sessions (simulated)**: `POST /bookings/:id/session` (O, must be CHECKED_IN; body: vehicle/SoC, simulationSpeed), `GET /sessions/:id` (O/host; server computes progress at "now"), `POST /sessions/:id/stop` (O), `GET /sessions/me` (U).
 
@@ -410,7 +414,7 @@ Refresh cookie `evs_rt`: httpOnly, `Path=/api/v1/auth`, SameSite from `COOKIE_SA
 
 **Favorites**: `GET /favorites`, `PUT /favorites/:chargerId`, `DELETE /favorites/:chargerId` (U).
 
-**Notifications**: `GET /notifications?unread=true`, `POST /notifications/:id/read`, `POST /notifications/read-all` (U).
+**Notifications**: `GET /notifications?unread=true`, `GET /notifications/unread-count`, `POST /notifications/:id/read`, `POST /notifications/read-all` (U). Built in Phase 5; the web bell polls the count every 60 s.
 
 **Reports**: `POST /reports` (U), `GET /reports/me` (U).
 
@@ -674,8 +678,8 @@ Local database: PostgreSQL 18 Windows service `postgresql-x64-18` (port 5432). C
 Stopping a dev server on Windows: check the ports are really free (`Get-NetTCPConnection -LocalPort 4000,5173 -State Listen`); child `node` processes can outlive the terminal task. `tsx watch` is not used: under `concurrently` it never started the server (Node's `--watch` is used instead).
 
 ## 20. Current status
-- Phase 0 planning complete and approved (2026-12-17). Phase 5 (bookings) next.
-- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18), Phase 4 Discovery + Estimator (2026-12-18); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
+- Phase 0 planning complete and approved (2026-12-17). Phase 6 (check-in and simulated charging) next.
+- Completed phases: Phase 1 Foundation (2026-12-17), Phase 2 Authentication (2026-12-18), Phase 3 Host & Charger Management (2026-12-18), Phase 4 Discovery + Estimator (2026-12-18), Phase 5 Availability & Bookings (2026-12-19); CI green. Repository: https://github.com/krushnataiwade/ev-share (private).
 - Known bugs: none open (resolved ones are logged in TASKS.md).
 - Development machine (checked 2026-12-17): Windows 11 (build 26300), Node 24.19.0, npm 11.17.0, git 2.54.0, GitHub CLI 2.108.0 (installed 2026-12-17), npm registry reachable. Docker Desktop **could not be installed**: its installer requires the legacy `Microsoft-Windows-Subsystem-Linux` feature, which DISM refuses on this build ("Parent features must be enabled"); WSL 3.0.5 itself is present. PostgreSQL 18.7 is installed natively instead (ADR-20): service `postgresql-x64-18`, port 5432, automatic start; superuser password in git-ignored `apps/api/.env`. Smart App Control turned off 2026-12-17 (verified).
 - **Windows Smart App Control blocks unsigned native binaries** (`ERR_DLOPEN_FAILED: An Application Control policy has blocked this file`), e.g. Rolldown (Vite 8 / Vitest 5), Tailwind's oxide engine, esbuild (tsx), Prisma's schema engine. TypeScript and ESLint (pure JS) are unaffected. Owner decided on 2026-12-17 to turn Smart App Control off (Windows Security → App & browser control → Smart App Control settings → Off). Check: `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy` value `VerifiedAndReputablePolicyState` must be `0`.
