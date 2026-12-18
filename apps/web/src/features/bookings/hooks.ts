@@ -71,7 +71,7 @@ export function useHostBookings(scope: HostBookingScope, page: number, enabled =
 }
 
 /** After any booking change: store the fresh booking, refresh lists, slots and notifications. */
-function useAfterBookingChange() {
+export function useAfterBookingChange() {
   const queryClient = useQueryClient();
   return (booking: BookingDto) => {
     queryClient.setQueryData(bookingKeys.detail(booking.id), booking);
