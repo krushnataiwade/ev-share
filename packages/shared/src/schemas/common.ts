@@ -26,14 +26,18 @@ export const optionalText = (max: number) =>
     .optional();
 
 /** One decimal place, matching the database columns (Decimal(x,1)). */
-export const oneDecimal = (label: string, min: number, max: number) =>
-  z
+export const decimalNumber = (label: string, min: number, max: number, places: 1 | 2) => {
+  const scale = 10 ** places;
+  return z
     .number({ error: `Enter the ${label}` })
     .min(min, `${label[0]?.toUpperCase()}${label.slice(1)} must be at least ${min}`)
     .max(max, `${label[0]?.toUpperCase()}${label.slice(1)} must be at most ${max}`)
-    .refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9, {
-      error: 'Use at most one decimal place',
+    .refine((value) => Math.abs(value * scale - Math.round(value * scale)) < 1e-9, {
+      error: places === 1 ? 'Use at most one decimal place' : 'Use at most two decimal places',
     });
+};
+export const oneDecimal = (label: string, min: number, max: number) =>
+  decimalNumber(label, min, max, 1);
 
 /** Query strings arrive as text; a blank value means "not set", so defaults still apply. */
 export const blank = (value: unknown) => (value === '' ? undefined : value);

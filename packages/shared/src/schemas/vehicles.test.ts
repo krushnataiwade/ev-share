@@ -32,7 +32,7 @@ describe('createVehicleSchema', () => {
     expect(createVehicleSchema.safeParse({ ...nexon, batteryCapacityKwh: 251 }).success).toBe(
       false,
     );
-    expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 0.4 }).success).toBe(false);
+    expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 0.19 }).success).toBe(false);
     expect(createVehicleSchema.safeParse({ ...nexon, maxDcKw: 401 }).success).toBe(false);
     expect(createVehicleSchema.safeParse({ ...nexon, maxDcKw: null }).success).toBe(true);
   });
@@ -42,6 +42,12 @@ describe('createVehicleSchema', () => {
       false,
     );
     expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 3.3 }).success).toBe(true);
+  });
+
+  it('takes scooter chargers to the nearest 10 W (Decimal(5,2))', () => {
+    expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 0.58 }).success).toBe(true);
+    expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 0.585 }).success).toBe(false);
+    expect(createVehicleSchema.safeParse({ ...nexon, maxAcKw: 0.1 }).success).toBe(false);
   });
 
   it('requires at least one connector, no duplicates and only known connector types', () => {

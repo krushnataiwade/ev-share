@@ -153,12 +153,36 @@ export const NOTIFICATION_TYPES = [
   'BOOKING_EXPIRED',
   'BOOKING_REMINDER',
   'NO_SHOW',
+  'BOOKING_CHECKED_IN',
   'BOOKING_COMPLETED',
   'REVIEW_REMINDER',
   'REPORT_UPDATE',
   'LISTING_STATUS',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/** Charging sessions (PROJECT_CONTEXT §13). Only simulated sessions exist (ADR-11). */
+export const CHARGING_MODES = ['SIMULATED', 'HARDWARE'] as const;
+export type ChargingMode = (typeof CHARGING_MODES)[number];
+
+export const SESSION_STATUSES = ['ACTIVE', 'ENDED'] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+export const SESSION_END_REASONS = [
+  'USER_STOPPED',
+  'TARGET_REACHED',
+  'BOOKING_ENDED',
+  'CHECKED_OUT',
+] as const;
+export type SessionEndReason = (typeof SESSION_END_REASONS)[number];
+
+/** Demo speeds for the simulation; the chosen speed is always shown on screen. */
+export const SIMULATION_SPEEDS = [1, 10, 60] as const;
+export type SimulationSpeed = (typeof SIMULATION_SPEEDS)[number];
+
+/** Where a number comes from (ADR-14); nothing in EV Share is measured. */
+export const DATA_SOURCES = ['SIMULATED', 'ESTIMATED', 'HOST_REPORTED', 'DEMO'] as const;
+export type DataSource = (typeof DATA_SOURCES)[number];
 
 /** Charger photos: per-charger count, per-file size, and the accepted upload formats. */
 export const MAX_CHARGER_IMAGES = 8;

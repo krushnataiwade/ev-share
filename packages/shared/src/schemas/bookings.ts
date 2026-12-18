@@ -9,6 +9,7 @@ import type {
   PricingModel,
 } from '../constants/domain';
 import type { ChargerPrivateDetails } from './chargers';
+import type { SessionDto } from './sessions';
 import { blank, numberWithDefault, optionalText, uuidSchema } from './common';
 
 /** Free slots are served for at most this many days per request. */
@@ -161,6 +162,13 @@ export interface BookingDto {
   cancellationReason: CancellationReason | null;
   cancellationNote: string | null;
   isLateCancellation: boolean;
+  checkedInAt: string | null;
+  completedAt: string | null;
+  /** Check-in is possible from `checkInOpensAt` until `checkInClosesAt` (then: no-show). */
+  checkInOpensAt: string;
+  checkInClosesAt: string;
+  /** The simulated charging session, once started. */
+  session: SessionDto | null;
   /** How the viewer relates to this booking. */
   viewerRole: 'DRIVER' | 'HOST' | 'ADMIN';
   /**

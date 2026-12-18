@@ -63,6 +63,20 @@ export function isLateCancellation(now: Date, startAt: Date, policy: BookingPoli
   return startAt.getTime() - now.getTime() < policy.lateCancelHours * HOUR_MS;
 }
 
+/**
+ * When check-in is possible (§8.2): from `checkInOpensMinutes` before the start until the
+ * grace period ends. A confirmed booking not checked in by `closesAt` becomes a no-show.
+ */
+export function checkInWindow(
+  startAt: Date,
+  policy: BookingPolicy,
+): { opensAt: Date; closesAt: Date } {
+  return {
+    opensAt: new Date(startAt.getTime() - policy.checkInOpensMinutes * MINUTE_MS),
+    closesAt: new Date(startAt.getTime() + policy.graceMinutes * MINUTE_MS),
+  };
+}
+
 export interface TimedBooking {
   status: BookingStatus;
   startAt: Date;

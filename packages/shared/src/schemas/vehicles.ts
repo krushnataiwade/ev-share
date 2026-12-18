@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CONNECTOR_TYPES, type ConnectorType } from '../constants/domain';
-import { oneDecimal, optionalText } from './common';
+import { decimalNumber, oneDecimal, optionalText } from './common';
 
 const vehicleFields = {
   nickname: z
@@ -11,7 +11,8 @@ const vehicleFields = {
   make: optionalText(50),
   model: optionalText(50),
   batteryCapacityKwh: oneDecimal('battery capacity (kWh)', 1, 250),
-  maxAcKw: oneDecimal('maximum AC power (kW)', 0.5, 50),
+  /** Two decimals so scooter chargers fit exactly (e.g. 580 W = 0.58 kW). */
+  maxAcKw: decimalNumber('maximum AC power (kW)', 0.2, 50, 2),
   maxDcKw: oneDecimal('maximum DC power (kW)', 1, 400).nullable().optional(),
   connectorTypes: z
     .array(z.enum(CONNECTOR_TYPES), { error: 'Choose at least one connector' })
