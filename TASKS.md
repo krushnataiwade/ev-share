@@ -95,7 +95,7 @@ Exit criteria met: register → account → add vehicle → reload (session rest
 - [x] Tests: estimator and schemas, search filters/sorting/distance/privacy/pagination, geocode cache/spacing/outage/rate limit, web page and component tests ✅ (shared 57, API 107, web 61)
 - Deferred by plan: rating and reliability filters (Phase 7/8), "free at this time" filter (Phase 5)
 
-## Phase 5 — Availability & Bookings
+## Phase 5 — Availability & Bookings ✅ (completed 2026-12-19, Day 3; planned for Day 4)
 - [x] Schema: AvailabilityBlock, Booking, BookingEvent, Notification; exclusion constraint migration ✅ 2026-12-19
 - [x] `domain/booking/slots` + `domain/booking/stateMachine` + policy, with unit tests ✅ 2026-12-19
 - [x] Availability rules/blocks API; free-slot API ✅ 2026-12-19
@@ -112,6 +112,17 @@ Exit criteria met: register → account → add vehicle → reload (session rest
 - [ ] Session start/progress/stop endpoints
 - [ ] Web: pass with QR, check-in, live simulated session (polling), summary; SIMULATION badge
 - [ ] Tests: token reuse/expiry/window, simulation math, auto-stop at booking end
+- [ ] Two-wheeler check (owner hosts a real Vida VX2 Plus socket): a household-socket charger and a scooter in the garage give a sensible estimate, search filter and booking; QR check-in works on a phone camera
+
+## Phase 6b — ChargeMate chat assistant (approved 2026-12-19; build right after Phase 6)
+Decisions (owner, 2026-12-19): Google Gemini API, free tier, a fast Flash model; all provider code in one file (`apps/api/src/modules/assistant/provider.ts`) so it can be switched. Tools in the first version: searchChargers, checkAvailability, createBooking (only after the user confirms), getMyBookings; host earnings wait for Phase 9. No separate driver role: any signed-in user may book, except their own charger. Only the user's first name and role go to the provider, never email, phone or payment details. README gets a one-line note that chat messages are sent to the AI provider. The plan is shown before starting, and each step is explained simply after it is done.
+- [ ] Shared request/response schemas for the chat
+- [ ] Provider file (Gemini, key only in `apps/api/.env`, `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env.example`)
+- [ ] System prompt file (date in IST, first name and role, never invent chargers or prices, one question when something is missing, confirm before booking, ₹, short replies)
+- [ ] Tools reusing the existing services, arguments checked with Zod, clear errors returned to the model; a booking is only a proposal until the user presses Confirm
+- [ ] Agent loop (at most 5 tool calls per message); `POST /api/v1/assistant/chat` and `POST /api/v1/assistant/confirm`, signed-in users only, 20 messages per user per minute
+- [ ] Web: floating chat button, full-screen chat on phones, booking proposal card with Confirm / Cancel
+- [ ] Tests with a fake model (no real API calls in CI), browser check, list of test messages including tricky ones
 
 ## Phase 7 — Trust data
 - [ ] Schema: Review, Favorite, Report
@@ -133,6 +144,7 @@ Exit criteria met: register → account → add vehicle → reload (session rest
 - [ ] Tests: analytics numbers vs fixtures; admin authorization; audit entries written
 
 ## Phase 10 — Hardening
+- [ ] Installable phone app (PWA, ADR-21): manifest, icons, app shell offline page, "Add to Home Screen"; check every page at 360–390 px
 - [ ] Playwright golden path + failure paths
 - [ ] Security checklist review (PROJECT_CONTEXT §14)
 - [ ] Accessibility + responsive audit

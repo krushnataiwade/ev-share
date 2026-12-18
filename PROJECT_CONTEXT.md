@@ -81,7 +81,7 @@ In the UI, show them together in one **Trust panel** with two clearly labelled l
 - Custom weight sliders for matching; host responsiveness metric; host-level reliability aggregate.
 - Charger-site QR stickers (static, rotatable) for proof of presence at unattended chargers.
 - Multi-port chargers (several bookable units per listing).
-- Richer analytics charts, downloadable receipts, PWA, route/destination-based discovery.
+- Richer analytics charts, downloadable receipts, route/destination-based discovery. (PWA moved into the MVP, Phase 10, by ADR-21.)
 
 ### 3.3 Future (only with users, data or partners)
 OCPP / smart-charger integrations (would unlock real metering and live status), host payouts and settlement, dynamic pricing, fleet/corporate accounts, premium host subscription, featured listings, vehicle telematics integrations, push notifications, data-driven (learned) ranking. Only once there is enough real data, and only labelled as ML if it really is. **Not planned:** AR discovery.
@@ -135,6 +135,7 @@ We deliberately **skip a separate repository layer**: Prisma already is a typed 
 | ADR-18 | Configurable business rules in `PlatformConfig` (DB, JSON values, validated by Zod, cached) | Commission, grace periods, weights, thresholds changeable without redeploys; changes audited. |
 | ADR-19 | Pin exact dependency versions (no `^`), checked against the npm registry; upgrade deliberately, one package group at a time | Reproducible installs; version churn can't break the build silently. |
 | ADR-20 | Local dev database = **native PostgreSQL 18 Windows service** instead of Docker Compose; CI uses the official `postgres:18` service container | Docker Desktop failed to install on the dev laptop (Windows build 26300: the legacy WSL optional feature cannot be enabled, DISM `0x80070032`). Native Postgres is signed (passes Smart App Control), lighter on RAM and just as real for the exclusion-constraint tests. |
+| ADR-21 | **Phone first: one responsive web app, installable as a PWA** (decided 2026-12-19); no native app in the MVP | Users will use EV Share on phones. A PWA installs from the browser to the home screen, opens full screen, and still has location and the camera (QR check-in) over HTTPS, with one codebase and no app-store review inside the one-week deadline. It can be wrapped for the Play Store later (e.g. Capacitor) if needed. |
 
 ### 4.4 Pinned versions (verified against the npm registry and nodejs.org on 2026-12-17)
 
