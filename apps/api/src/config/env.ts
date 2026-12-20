@@ -47,6 +47,11 @@ const EnvSchema = z
      * Relative paths are resolved from the API's working directory. Kept out of git.
      */
     UPLOAD_DIR: z.string().trim().min(1).default('uploads'),
+    /** Vercel Blob token (set by Vercel when a Blob store is connected): photos go there. */
+    BLOB_READ_WRITE_TOKEN: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().trim().min(20).optional(),
+    ),
     /**
      * Identifies EV Share to the Nominatim geocoder (its usage policy requires an app name and,
      * in production, a contact such as a project URL). Never a personal email in code.
@@ -67,6 +72,11 @@ const EnvSchema = z
       .trim()
       .regex(/^[a-z0-9][a-z0-9.-]*$/, 'must be a Gemini model id such as gemini-3.5-flash-lite')
       .default('gemini-3.5-flash-lite'),
+    /**
+     * Proxy hops in front of the API whose X-Forwarded-For is trusted (Express "trust proxy").
+     * 0 locally; 1 on Vercel, whose edge sets the client address, so rate limits count per visitor.
+     */
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     /** Set to "false" to disable rate limiting (automated tests only). */
     RATE_LIMIT_ENABLED: z
       .enum(['true', 'false'])
@@ -87,6 +97,13 @@ const EnvSchema = z
           code: 'custom',
           path: ['GEOCODER_USER_AGENT'],
           message: 'must name the deployment and a contact URL in production',
+        });
+      }
+      if (!env.BLOB_READ_WRITE_TOKEN) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['BLOB_READ_WRITE_TOKEN'],
+          message: 'is required in production: serverless disks do not keep photos',
         });
       }
       if (!env.RATE_LIMIT_ENABLED) {

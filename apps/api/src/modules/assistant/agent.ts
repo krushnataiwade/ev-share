@@ -65,7 +65,8 @@ export async function runAssistant({
         used++;
         output = await runTool(call, tools);
         if (isProposal(output))
-          proposal = tools.proposals.get(tools.viewer.userId, output.proposalId)?.dto ?? proposal;
+          proposal =
+            (await tools.proposals.get(tools.viewer.userId, output.proposalId))?.dto ?? proposal;
       }
       results.push({ ...(call.id && { id: call.id }), name: call.name, output });
     }

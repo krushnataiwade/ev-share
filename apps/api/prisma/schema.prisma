@@ -121,13 +121,14 @@ model User {
   createdAt    DateTime   @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
 
-  configUpdates PlatformConfig[]
-  refreshTokens RefreshToken[]
-  vehicles      Vehicle[]
-  bookings      Booking[]
-  notifications Notification[]
-  hostProfile   HostProfile?
-  chargers      Charger[]
+  configUpdates     PlatformConfig[]
+  refreshTokens     RefreshToken[]
+  vehicles          Vehicle[]
+  bookings          Booking[]
+  notifications     Notification[]
+  hostProfile       HostProfile?
+  assistantProposal AssistantProposal?
+  chargers          Charger[]
 }
 
 /// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
@@ -349,6 +350,21 @@ model Notification {
   createdAt DateTime         @default(now()) @db.Timestamptz(3)
 
   @@index([userId, readAt, createdAt])
+}
+
+/// A booking ChargeMate proposed, waiting for the user's Confirm (one per user, 10 minutes).
+/// In the database, not in memory, so it works when serverless instances come and go.
+model AssistantProposal {
+  id        String   @id @db.Uuid
+  userId    String   @unique @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The checked createBooking input; parsed again before use.
+  input     Json
+  dto       Json
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }
 
 /// Business rules changeable without a redeploy (ADR-18). Each key's value is validated by Zod.

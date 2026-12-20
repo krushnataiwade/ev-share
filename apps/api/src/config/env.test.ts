@@ -22,6 +22,7 @@ describe('parseEnv', () => {
       UPLOAD_DIR: 'uploads',
       GEOCODER_USER_AGENT: 'EVShare/0.1 (development build)',
       GEOCODER_URL: 'https://nominatim.openstreetmap.org',
+      TRUST_PROXY: 0,
       RATE_LIMIT_ENABLED: true,
       GEMINI_MODEL: 'gemini-3.5-flash-lite',
     });
@@ -46,6 +47,19 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...valid, BCRYPT_COST: '4', RATE_LIMIT_ENABLED: 'false' }).BCRYPT_COST).toBe(
       4,
     );
+  });
+
+  it('requires photo storage in production', () => {
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      GEOCODER_USER_AGENT: 'EVShare/1.0 (https://evshare.example)',
+    };
+    expect(() => parseEnv(production)).toThrow(/BLOB_READ_WRITE_TOKEN/);
+    expect(
+      parseEnv({ ...production, BLOB_READ_WRITE_TOKEN: 'vercel_blob_rw_' + 'x'.repeat(20) })
+        .NODE_ENV,
+    ).toBe('production');
   });
 
   it('splits a comma-separated WEB_ORIGIN list', () => {

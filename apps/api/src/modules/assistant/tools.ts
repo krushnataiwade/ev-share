@@ -215,7 +215,7 @@ const createBookingTool = tool({
           select: { id: true, nickname: true },
         })
       : null;
-    const proposal = proposals.put(viewer.userId, request, {
+    const proposal = await proposals.put(viewer.userId, request, {
       chargerId: charger.id,
       chargerTitle: charger.title,
       locality: charger.locality,

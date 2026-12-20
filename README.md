@@ -4,7 +4,7 @@
 
 EV Share connects owners of private EV chargers (homes, housing societies, small businesses) with EV drivers who need charging access. Drivers discover, compare, book and check in to chargers. Hosts manage listings, availability and bookings. Designed first for India (INR, Indian connector standards) and adaptable to other regions.
 
-> **Status: Phases 1–6 and 6b done; going online (installable phone app + hosting) next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it) and finding chargers (search a place or use your location, filter and sort on a map and list, open a charger's page and estimate the time and cost of a charge) and booking (pick a free time, instant booking or a request the host accepts or declines, cancel, My bookings, the host's booking requests, closed times, in-app notifications; the address is shown only once a booking is confirmed). Check-in and charging also work: the driver shows a QR code (the host scans it with any phone camera) or reads out a 6-digit code, then starts a **simulated** charging session (live battery level, energy and amount, clearly labelled as a simulation), and checks out; "could not get to the charger" cancels and informs the host. Signed-in users can also ask **ChargeMate**, a chat assistant that finds chargers, checks free times and suggests a booking; nothing is booked until they press Confirm. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
+> **Live: https://ev-share-phi.vercel.app** (installable on phones). **Status: Phases 1–6 and 6b done, online since 2026-12-20; Phases 7–11 next.** Working today: accounts (register, sign in, sessions that survive a reload, sign out, change password), profile, a vehicle garage, hosting (become a host, add and edit a charger with a map pin, weekly schedule, photos, publish or hide it) and finding chargers (search a place or use your location, filter and sort on a map and list, open a charger's page and estimate the time and cost of a charge) and booking (pick a free time, instant booking or a request the host accepts or declines, cancel, My bookings, the host's booking requests, closed times, in-app notifications; the address is shown only once a booking is confirmed). Check-in and charging also work: the driver shows a QR code (the host scans it with any phone camera) or reads out a 6-digit code, then starts a **simulated** charging session (live battery level, energy and amount, clearly labelled as a simulation), and checks out; "could not get to the charger" cancels and informs the host. Signed-in users can also ask **ChargeMate**, a chat assistant that finds chargers, checks free times and suggests a booking; nothing is booked until they press Confirm. Everything below marked _planned_ is a design, not a working feature. See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the full blueprint and [TASKS.md](TASKS.md) for progress.
 
 ## Honesty principles
 
@@ -82,6 +82,8 @@ In use now: everything in `apps/api/.env.example` (`NODE_ENV`, `PORT`, `LOG_LEVE
 | `BCRYPT_COST`                                         | api   | Password hashing work factor (12)                                                 |
 | `COOKIE_SAME_SITE`                                    | api   | Refresh-cookie SameSite: `lax`, or `none` when web and API are on different sites |
 | `RATE_LIMIT_ENABLED`                                  | api   | `true` by default; tests turn it off                                              |
+| `TRUST_PROXY`                                         | api   | Proxy hops to trust for the client address (0 locally, 1 on Vercel)               |
+| `BLOB_READ_WRITE_TOKEN`                               | api   | Vercel Blob photo storage; required in production                                 |
 | `WEB_ORIGIN`                                          | api   | CORS allowlist                                                                    |
 | `UPLOAD_DIR`                                          | api   | Local image storage (dev)                                                         |
 | `GEOCODER_USER_AGENT`                                 | api   | Identifies the app to Nominatim (its usage policy requires it)                    |
@@ -102,9 +104,9 @@ npm run typecheck && npm run lint && npm run format:check
 
 GitHub Actions runs all of the above plus a production build on every push and pull request to `main`. Playwright end-to-end tests arrive in Phase 10.
 
-## Deployment (planned, Phase 11)
+## Deployment
 
-Static frontend host + Node API host + managed PostgreSQL + Cloudinary for images. Details are decided in Phase 11.
+One Vercel project (region `sin1`) serves the web app and the API from the same address, so the sign-in cookie is first-party (also on iPhones) and no CORS is needed. `scripts/vercel-build.mjs` builds in Vercel's Build Output format: the web app as static files, the API bundled by esbuild into one function (sharp's native files traced with `@vercel/nft`), and routes (`/api/*` to the function, everything else to the app). Each production build applies database migrations first. Database: Neon PostgreSQL (free plan, Singapore) from the Vercel Marketplace; photos: Vercel Blob. Production settings live in Vercel: `NODE_ENV=production`, `TRUST_PROXY=1`, `WEB_ORIGIN`, `GEOCODER_USER_AGENT` and a random `JWT_ACCESS_SECRET`; `DATABASE_URL`, `DATABASE_URL_UNPOOLED` and `BLOB_READ_WRITE_TOKEN` are set by the integrations. Deploy with `npx vercel deploy --prod`. Free plans are for the pilot; a commercial launch needs paid plans.
 
 ## Documentation
 

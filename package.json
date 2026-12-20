@@ -24,12 +24,15 @@
     "test": "npm run test --workspaces --if-present"
   },
   "overrides": {
-    "effect": "3.22.6"
+    "effect": "3.22.6",
+    "tar": "8.1.10"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
+    "@vercel/nft": "1.11.23",
     "concurrently": "10.1.0",
+    "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "globals": "17.15.0",

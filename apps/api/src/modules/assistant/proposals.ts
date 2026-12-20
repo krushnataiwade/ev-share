@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import {
   BOOKING_PROPOSAL_TTL_MINUTES,
   type BookingProposalDto,
-  type createBookingSchema,
+  createBookingSchema,
 } from '@ev-share/shared';
 import type { z } from 'zod';
 import type { Clock } from '../../lib/clock';
+import { prisma } from '../../lib/prisma';
 
 export type BookingInput = z.output<typeof createBookingSchema>;
 
@@ -21,51 +22,50 @@ export interface ProposalStore {
     userId: string,
     input: BookingInput,
     dto: Omit<BookingProposalDto, 'id' | 'expiresAt'>,
-  ): BookingProposalDto;
+  ): Promise<BookingProposalDto>;
   /** The user's own, unexpired proposal, or null. */
-  get(userId: string, id: string): StoredProposal | null;
+  get(userId: string, id: string): Promise<StoredProposal | null>;
 }
 
 /**
- * Booking proposals made by ChargeMate, waiting for the user's Confirm. Kept in memory: they
- * live for minutes, and only the Confirm button turns one into a booking (through the normal
- * booking code, with all its checks). One API instance only; a shared store would be needed
- * to run several.
+ * Booking proposals made by ChargeMate, waiting for the user's Confirm. Stored in the database,
+ * not in memory, so the Confirm works on whichever server instance receives it. Only the
+ * Confirm button turns one into a booking, through the normal booking code with all its checks.
  */
 export function createProposalStore(clock: Clock): ProposalStore {
-  const byId = new Map<string, StoredProposal & { expiresAt: number }>();
-  const latestByUser = new Map<string, string>();
-
-  const prune = () => {
-    const now = clock.now().getTime();
-    for (const [id, proposal] of byId) {
-      if (proposal.expiresAt <= now) {
-        byId.delete(id);
-        if (latestByUser.get(proposal.userId) === id) latestByUser.delete(proposal.userId);
-      }
-    }
-  };
-
   return {
-    put(userId, input, partial) {
-      prune();
-      const previous = latestByUser.get(userId);
-      if (previous) byId.delete(previous);
+    async put(userId, input, partial) {
+      const now = clock.now();
       const id = randomUUID();
-      const expiresAt = clock.now().getTime() + BOOKING_PROPOSAL_TTL_MINUTES * 60_000;
-      const dto: BookingProposalDto = {
-        ...partial,
-        id,
-        expiresAt: new Date(expiresAt).toISOString(),
-      };
-      byId.set(id, { userId, input, dto, expiresAt });
-      latestByUser.set(userId, id);
+      const expiresAt = new Date(now.getTime() + BOOKING_PROPOSAL_TTL_MINUTES * 60_000);
+      const dto: BookingProposalDto = { ...partial, id, expiresAt: expiresAt.toISOString() };
+      await prisma.$transaction([
+        // The user's previous card and anyone's expired ones.
+        prisma.assistantProposal.deleteMany({
+          where: { OR: [{ userId }, { expiresAt: { lte: now } }] },
+        }),
+        prisma.assistantProposal.create({
+          data: {
+            id,
+            userId,
+            input: JSON.parse(JSON.stringify(input)) as object,
+            dto: { ...dto },
+            expiresAt,
+          },
+        }),
+      ]);
       return dto;
     },
-    get(userId, id) {
-      prune();
-      const proposal = byId.get(id);
-      return proposal && proposal.userId === userId ? proposal : null;
+    async get(userId, id) {
+      const row = await prisma.assistantProposal.findFirst({
+        where: { id, userId, expiresAt: { gt: clock.now() } },
+      });
+      if (!row) return null;
+      return {
+        userId,
+        input: createBookingSchema.parse(row.input),
+        dto: row.dto as unknown as BookingProposalDto,
+      };
     },
   };
 }

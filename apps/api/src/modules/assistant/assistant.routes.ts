@@ -69,7 +69,7 @@ export function assistantRouter({
   router.post('/assistant/confirm', requireAuth, async (req: Request, res: Response) => {
     const { proposalId } = confirmProposalSchema.parse(req.body);
     const viewer = getAuth(req);
-    const proposal = proposals.get(viewer.userId, proposalId);
+    const proposal = await proposals.get(viewer.userId, proposalId);
     if (!proposal) {
       throw notFound('This suggestion has expired or is not yours. Ask ChargeMate again.');
     }

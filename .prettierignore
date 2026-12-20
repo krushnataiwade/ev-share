@@ -9,3 +9,4 @@ docs/*.pdf
 # Planning documents are hand-formatted
 PROJECT_CONTEXT.md
 TASKS.md
+.vercel

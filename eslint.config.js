@@ -13,6 +13,7 @@ export default defineConfig(
     ignores: [
       '**/node_modules/**',
       '**/dist/**',
+      '.vercel/**',
       '**/coverage/**',
       '**/src/generated/**',
       'playwright-report/**',
@@ -42,6 +43,11 @@ export default defineConfig(
     files: ['apps/web/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat['recommended-latest'], reactRefresh.configs.vite],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    // Build scripts report progress on the console.
+    files: ['scripts/**/*.mjs'],
+    rules: { 'no-console': 'off' },
   },
   {
     // The PWA service worker runs in its own browser context (ADR-21).

@@ -54,6 +54,7 @@ export function createApp({
     : null,
 }: AppDependencies = {}): Express {
   const app = express();
+  app.set('trust proxy', env.TRUST_PROXY);
   const limiters = createRateLimiters(rateLimitEnabled);
 
   app.disable('x-powered-by');
