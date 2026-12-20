@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { UserMenu } from '@/features/auth/components/UserMenu';
 import { NotificationBell } from '@/features/bookings/components/NotificationBell';
 import { ApiStatus } from '@/features/system/components/ApiStatus';
+import { InstallApp } from '@/features/system/components/InstallApp';
 import { cn } from 'cn';
 import { useAuthStore } from '@/stores/auth';
 
@@ -76,6 +77,7 @@ export function RootLayout() {
       <footer className={cn('border-t bg-card', signedIn && 'pb-16')}>
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>EV Share · early preview build. Features are being added phase by phase.</p>
+          <InstallApp />
           <ApiStatus />
         </div>
       </footer>
