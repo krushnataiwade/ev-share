@@ -6,6 +6,7 @@ import { FormError } from '@/components/form';
 import { PageLoading } from '@/components/PageLoading';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PlugInMark } from '@/components/ev';
 import { formatPrice } from '@/features/chargers/format';
 import { ReportProblem } from '@/features/trust/components/ReportProblem';
 import { ReviewCard } from '@/features/trust/components/ReviewCard';
@@ -137,6 +138,9 @@ export function BookingPage() {
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
+          {(booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN') && (
+            <PlugInMark key={booking.status} />
+          )}
           <h1 className="text-2xl font-semibold tracking-tight">{bookingTime(booking)}</h1>
           <Badge variant={BOOKING_STATUS_TONE[booking.status]}>
             {BOOKING_STATUS_LABELS[booking.status]}

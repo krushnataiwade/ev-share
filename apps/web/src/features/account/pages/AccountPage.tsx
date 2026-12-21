@@ -2,6 +2,7 @@ import { ChevronRight, PlugZap } from 'lucide-react';
 import { Link } from 'react-router';
 import { VehiclesSection } from '@/features/vehicles/components/VehiclesSection';
 import { useAuthStore } from '@/stores/auth';
+import { DeleteAccountCard } from '../components/DeleteAccountCard';
 import { PasswordCard } from '../components/PasswordCard';
 import { ProfileCard } from '../components/ProfileCard';
 
@@ -38,6 +39,7 @@ export function AccountPage() {
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
       </Link>
       <PasswordCard />
+      <DeleteAccountCard />
     </div>
   );
 }

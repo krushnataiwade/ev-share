@@ -1,5 +1,6 @@
 import {
   createVehicleSchema,
+  deleteAccountSchema,
   idParamsSchema,
   updateProfileSchema,
   updateVehicleSchema,
@@ -7,6 +8,7 @@ import {
 import { type Request, type Response, Router } from 'express';
 import { sendOk } from '../../lib/http';
 import { getAuth, requireAuth } from '../../middleware/auth';
+import { clearRefreshCookie } from '../auth/auth.cookies';
 import * as vehicles from '../vehicles/vehicles.service';
 import * as users from './users.service';
 
@@ -18,6 +20,13 @@ export function usersRouter(): Router {
   router.patch('/users/me', async (req: Request, res: Response) => {
     const input = updateProfileSchema.parse(req.body);
     sendOk(res, await users.updateProfile(getAuth(req).userId, input));
+  });
+
+  router.delete('/users/me', async (req: Request, res: Response) => {
+    const { password } = deleteAccountSchema.parse(req.body ?? {});
+    await users.deleteAccount(getAuth(req).userId, password);
+    clearRefreshCookie(res);
+    res.status(204).end();
   });
 
   router.get('/users/me/vehicles', async (req: Request, res: Response) => {

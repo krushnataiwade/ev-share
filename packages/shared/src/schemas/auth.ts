@@ -108,6 +108,12 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.input<typeof changePasswordSchema>;
 
+/** `DELETE /users/me`: the password confirms it is really the account owner. */
+export const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Enter your password to confirm').max(200),
+});
+export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;
+
 /** The user as the API returns it. Never includes the password hash. */
 export interface AuthUser {
   id: string;

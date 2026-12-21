@@ -5,6 +5,7 @@ import {
   type SessionDto,
   type SessionEndReason,
 } from '@ev-share/shared';
+import { Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { FormError, SelectField, TextField } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
@@ -178,12 +179,22 @@ function SessionProgress({ booking, session }: { booking: BookingDto; session: S
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress.socPct}
-            className="h-3 overflow-hidden rounded-full bg-muted"
+            className="relative h-4 overflow-hidden rounded-full bg-muted"
           >
             <div
-              className="h-full bg-primary transition-[width] duration-700"
+              className="relative h-full overflow-hidden rounded-full bg-primary transition-[width] duration-700"
               style={{ width: `${progress.socPct}%` }}
-            />
+            >
+              {active && (
+                <span className="ev-shimmer absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+              )}
+            </div>
+            {active && (
+              <Zap
+                className="ev-glow absolute top-1/2 left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 fill-amber-300 text-amber-500"
+                aria-hidden="true"
+              />
+            )}
           </div>
         </div>
       )}

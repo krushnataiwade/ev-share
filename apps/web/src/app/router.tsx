@@ -24,6 +24,18 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: 'terms',
+        lazy: async () => ({
+          Component: (await import('@/features/legal/pages/LegalPages')).TermsPage,
+        }),
+      },
+      {
+        path: 'privacy',
+        lazy: async () => ({
+          Component: (await import('@/features/legal/pages/LegalPages')).PrivacyPage,
+        }),
+      },
+      {
         // Public listing page (drafts answer 404 to everyone but their host).
         path: 'chargers/:id',
         lazy: async () => ({

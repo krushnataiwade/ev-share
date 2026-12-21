@@ -76,3 +76,91 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+/* ---------------------------------------------------------------------------------------
+ * "EV feel" (Phase 10): a few small, light animations. All of them stop under
+ * prefers-reduced-motion, and none carries information that is not also in text.
+ * ------------------------------------------------------------------------------------- */
+@keyframes ev-current {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+@keyframes ev-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--color-primary));
+  }
+}
+@keyframes ev-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes ev-plug-in {
+  0% {
+    transform: translateX(-10px);
+  }
+  55% {
+    transform: translateX(0);
+  }
+  65% {
+    transform: translateX(1px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes ev-spark {
+  0%,
+  50% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ev-current {
+  stroke-dasharray: 4 8;
+  animation: ev-current 0.8s linear infinite;
+}
+.ev-glow {
+  animation: ev-glow 1.6s ease-in-out infinite;
+}
+.ev-shimmer {
+  animation: ev-shimmer 1.8s ease-in-out infinite;
+}
+.ev-plug-in {
+  animation: ev-plug-in 0.9s ease-out both;
+}
+.ev-spark {
+  animation: ev-spark 0.9s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-current,
+  .ev-glow,
+  .ev-shimmer,
+  .ev-plug-in,
+  .ev-spark {
+    animation: none;
+  }
+  .ev-shimmer {
+    display: none;
+  }
+}

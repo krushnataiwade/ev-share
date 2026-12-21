@@ -76,7 +76,15 @@ export function RootLayout() {
       {/* Signed in: room at the bottom so the chat button covers nothing. */}
       <footer className={cn('border-t bg-card', signedIn && 'pb-16')}>
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>EV Share · early preview build. Features are being added phase by phase.</p>
+          <p className="flex flex-wrap gap-x-3 gap-y-1">
+            <span>EV Share · early preview: payments and charging are simulated.</span>
+            <Link to="/terms" className="underline-offset-4 hover:underline">
+              Terms
+            </Link>
+            <Link to="/privacy" className="underline-offset-4 hover:underline">
+              Privacy
+            </Link>
+          </p>
           <InstallApp />
           <ApiStatus />
         </div>

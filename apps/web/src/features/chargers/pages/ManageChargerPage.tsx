@@ -1,6 +1,6 @@
 import { AMENITY_LABELS, type ChargerDto, CONNECTORS } from '@ev-share/shared';
 import { CheckCircle2, EyeOff, Loader2, Lock, Pencil, Rocket } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { FormError } from '@/components/form';
 import { PageLoading } from '@/components/PageLoading';
@@ -16,8 +16,10 @@ import {
 import { BlocksEditor } from '@/features/bookings/components/BlocksEditor';
 import { ChargerPhotos } from '../components/ChargerPhotos';
 import { ChargerStatusBadge } from '../components/ChargerStatusBadge';
+import { SafetyChecklist } from '../components/SafetyChecklist';
 import { ScheduleEditor } from '../components/ScheduleEditor';
 import { formatDuration, formatPrice } from '../format';
+import { SAFETY_CHECKS } from '../safety';
 import {
   useCharger,
   useConfirmAvailability,
@@ -98,6 +100,8 @@ function PublishCard({ charger }: { charger: ChargerDto }) {
   const confirm = useConfirmAvailability();
   const error = publish.error ?? deactivate.error ?? confirm.error;
   const hasSchedule = charger.availabilityRules.length > 0;
+  const [checks, setChecks] = useState<boolean[]>([]);
+  const safe = SAFETY_CHECKS.every((_, i) => checks[i]);
 
   return (
     <Card>
@@ -117,10 +121,11 @@ function PublishCard({ charger }: { charger: ChargerDto }) {
       <CardContent className="flex flex-col gap-4">
         <FormError error={error} title="That did not work" />
         {(charger.status === 'DRAFT' || charger.status === 'INACTIVE') && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
+            <SafetyChecklist checked={checks} onChange={setChecks} />
             <Button
               onClick={() => publish.mutate(charger.id)}
-              disabled={publish.isPending || !hasSchedule}
+              disabled={publish.isPending || !hasSchedule || !safe}
               className="self-start"
             >
               {publish.isPending ? (
@@ -132,6 +137,9 @@ function PublishCard({ charger }: { charger: ChargerDto }) {
             </Button>
             {!hasSchedule && (
               <p className="text-sm text-muted-foreground">Save a weekly schedule first.</p>
+            )}
+            {hasSchedule && !safe && (
+              <p className="text-sm text-muted-foreground">Tick every safety check to publish.</p>
             )}
           </div>
         )}
