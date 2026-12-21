@@ -1,6 +1,7 @@
 import type {
   BookingDto,
   ChargerReviewsDto,
+  ChargerScoresDto,
   ChargerSummaryDto,
   CreateReportInput,
   CreateReviewInput,
@@ -17,6 +18,8 @@ const json = (method: string, body?: unknown): RequestInit => ({
 export const trustApi = {
   reviews: (chargerId: string) =>
     apiRequest<ChargerReviewsDto>(`/chargers/${chargerId}/reviews`, { auth: false }),
+  scores: (chargerId: string) =>
+    apiRequest<ChargerScoresDto>(`/chargers/${chargerId}/scores`, { auth: false }),
   review: (bookingId: string, input: CreateReviewInput) =>
     apiRequest<BookingDto>(`/bookings/${bookingId}/review`, json('POST', input)),
   reply: (reviewId: string, reply: string) =>

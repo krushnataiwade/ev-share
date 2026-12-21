@@ -89,7 +89,7 @@ const searchChargersTool = tool({
     radiusKm: z.number().min(1).max(50).optional(),
     connector: z.enum(CONNECTOR_TYPES).optional(),
   }),
-  async run({ place, radiusKm, connector }, { geocoder }) {
+  async run({ place, radiusKm, connector }, { geocoder, clock }) {
     const [found] = await geocoder.search(place);
     if (!found) {
       return {
@@ -101,9 +101,10 @@ const searchChargersTool = tool({
       lng: found.longitude,
       radiusKm,
       connector,
+      sort: 'best',
       limit: 5,
     });
-    const { items, meta } = await searchChargers(query);
+    const { items, meta } = await searchChargers(query, clock.now());
     return {
       place: found.label,
       radiusKm: query.radiusKm,
@@ -119,6 +120,8 @@ const searchChargersTool = tool({
         price: priceText(charger.priceAmount, charger.pricingModel),
         booking:
           charger.bookingMode === 'INSTANT' ? 'confirmed at once' : 'the host accepts requests',
+        whyRanked: charger.match?.explanation,
+        availability: charger.availability.label,
       })),
     };
   },

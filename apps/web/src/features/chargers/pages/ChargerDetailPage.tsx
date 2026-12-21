@@ -12,6 +12,7 @@ import { assetUrl } from '@/lib/api';
 import { ChargerReviews } from '@/features/trust/components/ChargerReviews';
 import { FavoriteButton } from '@/features/trust/components/FavoriteButton';
 import { ReportProblem } from '@/features/trust/components/ReportProblem';
+import { TrustPanel } from '@/features/trust/components/TrustPanel';
 import { useAuthStore } from '@/stores/auth';
 import { ApproximateAreaMap } from '../components/ApproximateAreaMap';
 import { ChargingCalculator } from '../components/ChargingCalculator';
@@ -284,6 +285,15 @@ export function ChargerDetailPage() {
               </p>
             )}
           </Section>
+
+          {data.status === 'ACTIVE' && (
+            <Section
+              title="Reliability and availability"
+              description="Worked out from bookings, reviews and reports, with every step shown."
+            >
+              <TrustPanel chargerId={data.id} />
+            </Section>
+          )}
 
           <Section title="Reviews" description="From riders who completed a booking here.">
             <ChargerReviews chargerId={data.id} />

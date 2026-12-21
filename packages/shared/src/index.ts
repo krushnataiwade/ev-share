@@ -7,6 +7,7 @@ export * from './domain/booking/stateMachine';
 export * from './domain/estimator';
 export * from './domain/geo';
 export * from './domain/simulation';
+export * from './domain/scores';
 export * from './domain/time';
 export * from './money';
 export * from './schemas/assistant';

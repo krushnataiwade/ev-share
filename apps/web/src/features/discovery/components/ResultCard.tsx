@@ -1,8 +1,10 @@
 import { type ChargerSummaryDto, CONNECTORS, formatPaise } from '@ev-share/shared';
-import { BadgeCheck, MapPin, PlugZap, Star, Zap } from 'lucide-react';
+import { BadgeCheck, CalendarCheck, MapPin, PlugZap, ShieldCheck, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/features/chargers/format';
+import { ScoreBreakdown } from '@/features/trust/components/ScoreBreakdown';
+import { reliabilityText } from '@/features/trust/format';
 import { assetUrl } from '@/lib/api';
 import { cn } from 'cn';
 
@@ -91,8 +93,43 @@ export function ResultCard({ charger, highlighted = false, onHover = () => {} }:
             )}
             {charger.isDemo && <Badge variant="outline">Demo listing</Badge>}
           </span>
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
+              <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              Reliability: {reliabilityText(charger)}
+            </span>
+            <span className="flex items-center gap-1">
+              <CalendarCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              {charger.availability.label}
+            </span>
+          </span>
         </span>
       </Link>
+      {charger.match && (
+        <div className="mt-1 rounded-lg border border-dashed px-3 py-2 text-xs">
+          <p>
+            <span className="font-semibold text-primary">Match {charger.match.score}</span> ·{' '}
+            {charger.match.explanation}
+          </p>
+          {charger.match.caveats.map((caveat) => (
+            <p key={caveat} className="text-muted-foreground">
+              {caveat}
+            </p>
+          ))}
+          <details className="pt-1">
+            <summary className="cursor-pointer font-medium text-primary">
+              How is this calculated?
+            </summary>
+            <div className="pt-2">
+              <ScoreBreakdown factors={charger.match.factors} total={charger.match.score} />
+              <p className="pt-2 text-muted-foreground">
+                Ranked by fixed, transparent rules (not AI). Change what it favours with “Best match
+                favours”.
+              </p>
+            </div>
+          </details>
+        </div>
+      )}
     </li>
   );
 }

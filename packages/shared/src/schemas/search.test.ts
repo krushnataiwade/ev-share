@@ -14,7 +14,15 @@ describe('chargerSearchQuerySchema', () => {
       connector: '',
       minPowerKw: '',
     });
-    const expected = { lat: 18.52, lng: 73.85, radiusKm: 10, sort: 'distance', page: 1, limit: 20 };
+    const expected = {
+      lat: 18.52,
+      lng: 73.85,
+      radiusKm: 10,
+      sort: 'distance',
+      preset: 'BALANCED',
+      page: 1,
+      limit: 20,
+    };
     expect(omitted).toEqual(expected);
     expect(blank).toEqual(expected);
   });
@@ -44,6 +52,7 @@ describe('chargerSearchQuerySchema', () => {
       pricingModel: 'PER_KWH',
       maxPrice: 2000,
       sort: 'price',
+      preset: 'BALANCED',
       page: 2,
       limit: 10,
     });

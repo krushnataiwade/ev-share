@@ -5,6 +5,7 @@ import { trustApi } from './api';
 
 export const trustKeys = {
   reviews: (chargerId: string) => ['reviews', chargerId] as const,
+  scores: (chargerId: string) => ['scores', chargerId] as const,
   favorites: ['favorites'] as const,
 };
 
@@ -12,6 +13,13 @@ export function useChargerReviews(chargerId: string) {
   return useQuery({
     queryKey: trustKeys.reviews(chargerId),
     queryFn: () => trustApi.reviews(chargerId),
+  });
+}
+
+export function useChargerScores(chargerId: string) {
+  return useQuery({
+    queryKey: trustKeys.scores(chargerId),
+    queryFn: () => trustApi.scores(chargerId),
   });
 }
 

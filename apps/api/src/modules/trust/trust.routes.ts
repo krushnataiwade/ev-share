@@ -16,6 +16,7 @@ import { prisma } from '../../lib/prisma';
 import { getAuth, requireAuth } from '../../middleware/auth';
 import { SUMMARY_SELECT, toSummary } from '../search/search.service';
 import { chargerReviews, ratingSummaries, replyToReview, reviewBooking } from './reviews.service';
+import { chargerScores } from './scores.service';
 
 const chargerParamsSchema = z.object({ chargerId: uuidSchema });
 
@@ -56,6 +57,17 @@ export function trustRouter(clock: Clock): Router {
     sendOk(res, await chargerReviews(id));
   });
 
+  /** Reliability and availability confidence of a published charger, with every part explained. */
+  router.get('/chargers/:id/scores', async (req: Request, res: Response) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const charger = await prisma.charger.findFirst({
+      where: { id, status: 'ACTIVE', host: { status: 'ACTIVE' } },
+      select: { id: true },
+    });
+    if (!charger) throw notFound('Charger not found');
+    sendOk(res, (await chargerScores([id], clock.now())).get(id));
+  });
+
   router.post('/reviews/:id/reply', requireAuth, async (req: Request, res: Response) => {
     const { id } = idParamsSchema.parse(req.params);
     const { reply } = reviewReplySchema.parse(req.body);
@@ -72,9 +84,13 @@ export function trustRouter(clock: Clock): Router {
       orderBy: { createdAt: 'desc' },
       select: { charger: { select: SUMMARY_SELECT } },
     });
-    const ratings = await ratingSummaries(rows.map((r) => r.charger.id));
+    const ids = rows.map((r) => r.charger.id);
+    const [ratings, scores] = await Promise.all([
+      ratingSummaries(ids),
+      chargerScores(ids, clock.now()),
+    ]);
     const items: ChargerSummaryDto[] = rows.map((r) =>
-      toSummary(r.charger, null, ratings.get(r.charger.id) ?? null),
+      toSummary(r.charger, null, ratings.get(r.charger.id) ?? null, scores.get(r.charger.id)!),
     );
     sendOk(res, items);
   });

@@ -40,6 +40,7 @@ export function FindChargersPage() {
       next.set('lat', round5(target.latitude));
       next.set('lng', round5(target.longitude));
       next.set('place', target.label);
+      if (!next.has('sort')) next.set('sort', 'best');
       next.delete('page');
       return next;
     });

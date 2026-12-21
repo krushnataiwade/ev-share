@@ -103,6 +103,19 @@ export const testSummary: ChargerSummaryDto = {
   verificationStatus: 'UNVERIFIED',
   isDemo: false,
   rating: null,
+  reliability: {
+    score: null,
+    display: 'NEW',
+    band: null,
+    sampleSize: 0,
+    completed: 0,
+    factors: [],
+  },
+  availability: {
+    level: 'SCHEDULED_ONLY',
+    label: 'Scheduled availability (not recently confirmed)',
+  },
+  match: null,
 };
 
 /** A confirmed one-hour booking of testCharger, Mon 21 Dec 2026, 6–7 pm in India. */

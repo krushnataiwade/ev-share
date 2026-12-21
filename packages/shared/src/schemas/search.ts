@@ -8,10 +8,16 @@ import type {
   PricingModel,
   VerificationStatus,
 } from '../constants/domain';
+import {
+  type AvailabilityDto,
+  MATCH_PRESETS,
+  type MatchDto,
+  type ReliabilityDto,
+} from '../domain/scores';
 import type { RatingSummaryDto } from './trust';
 
 export const MAX_SEARCH_RADIUS_KM = 50;
-export const SEARCH_SORTS = ['distance', 'price'] as const;
+export const SEARCH_SORTS = ['distance', 'price', 'best'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
 
 /**
@@ -30,6 +36,8 @@ export const chargerSearchQuerySchema = z
     /** Paise per unit of `pricingModel` (hour or kWh); needs `pricingModel`. */
     maxPrice: optionalNumber(z.number().int().min(0)),
     sort: z.preprocess(blank, z.enum(SEARCH_SORTS).default('distance')),
+    /** What "best match" favours (§10); used only with sort=best. */
+    preset: z.preprocess(blank, z.enum(MATCH_PRESETS).default('BALANCED')),
     page: numberWithDefault(z.number().int().min(1).max(1000), 1),
     limit: numberWithDefault(z.number().int().min(1).max(50), 20),
   })
@@ -66,6 +74,12 @@ export interface ChargerSummaryDto {
   isDemo: boolean;
   /** Published reviews; null when there are none. */
   rating: RatingSummaryDto | null;
+  /** Rule-based reliability (§11); score is null while the charger is new. */
+  reliability: ReliabilityDto;
+  /** How sure we can be that the schedule is real (§12). Never "online" or "live". */
+  availability: AvailabilityDto;
+  /** Only when sorted by best match: the score, its parts and why. */
+  match: MatchDto | null;
 }
 
 export const geocodeQuerySchema = z.object({

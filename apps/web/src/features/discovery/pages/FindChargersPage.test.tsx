@@ -55,11 +55,11 @@ describe('FindChargersPage', () => {
     expect(screen.getByRole('combobox', { name: 'Search near a place' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pune' }));
 
-    expect(router.state.location.search).toBe('?lat=18.5204&lng=73.8567&place=Pune');
+    expect(router.state.location.search).toBe('?lat=18.5204&lng=73.8567&place=Pune&sort=best');
     const results = await screen.findByRole('list');
     expect(within(results).getAllByRole('link')).toHaveLength(2);
     expect(searchUrls(fetchMock)[0]).toBe(
-      '/api/v1/chargers/search?lat=18.5204&lng=73.8567&radiusKm=10&sort=distance&page=1&limit=20',
+      '/api/v1/chargers/search?lat=18.5204&lng=73.8567&radiusKm=10&sort=best&preset=BALANCED&page=1&limit=20',
     );
   });
 
@@ -89,7 +89,9 @@ describe('FindChargersPage', () => {
     await user.selectOptions(screen.getByLabelText('Connector'), 'CCS2');
     expect(router.state.location.search).toBe('?lat=18.559&lng=73.7868&place=Baner&connector=CCS2');
     await vi.waitFor(() =>
-      expect(searchUrls(fetchMock).at(-1)).toContain('connector=CCS2&sort=distance&page=1'),
+      expect(searchUrls(fetchMock).at(-1)).toContain(
+        'connector=CCS2&sort=distance&preset=BALANCED&page=1',
+      ),
     );
   });
 

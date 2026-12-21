@@ -5,10 +5,12 @@ import {
   haversineMeters,
   type PageMeta,
   type RatingSummaryDto,
+  rankMatches,
 } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
 import { ratingSummaries } from '../trust/reviews.service';
+import { type ChargerScores, chargerScores } from '../trust/scores.service';
 
 /**
  * Upper bound on chargers read for one search. The bounding box keeps this small; if a dense
@@ -49,6 +51,7 @@ export function toSummary(
   row: SummaryRow,
   distanceM: number | null,
   rating: RatingSummaryDto | null,
+  scores: ChargerScores,
 ): ChargerSummaryDto {
   const powerKw = row.powerKw.toNumber();
   return {
@@ -74,6 +77,9 @@ export function toSummary(
     verificationStatus: row.verificationStatus,
     isDemo: row.isDemo,
     rating,
+    reliability: scores.reliability,
+    availability: scores.availability,
+    match: null,
   };
 }
 
@@ -84,6 +90,7 @@ export function toSummary(
  */
 export async function searchChargers(
   query: ChargerSearchQuery,
+  now: Date,
 ): Promise<{ items: ChargerSummaryDto[]; meta: PageMeta; truncated: boolean }> {
   const center = { latitude: query.lat, longitude: query.lng };
   const radiusM = query.radiusKm * 1000;
@@ -93,6 +100,8 @@ export async function searchChargers(
     where: {
       status: 'ACTIVE',
       host: { status: 'ACTIVE' },
+      // A charger with an open safety report is not offered until the team has looked at it.
+      reports: { none: { category: 'SAFETY', status: { in: ['OPEN', 'UNDER_REVIEW'] } } },
       approxLatitude: { gte: box.minLatitude, lte: box.maxLatitude },
       approxLongitude: { gte: box.minLongitude, lte: box.maxLongitude },
       ...(query.connector && { connectorTypes: { has: query.connector } }),
@@ -108,27 +117,56 @@ export async function searchChargers(
 
   const found = rows
     .slice(0, MAX_CANDIDATES)
-    .map((row) => {
-      const distanceM = haversineMeters(center, {
+    .map((row) => ({
+      row,
+      distanceM: haversineMeters(center, {
         latitude: row.approxLatitude.toNumber(),
         longitude: row.approxLongitude.toNumber(),
-      });
-      return { summary: toSummary(row, distanceM, null), distanceM };
-    })
+      }),
+      hourlyCost: estimatedHourlyCost({ ...row, powerKw: row.powerKw.toNumber() }),
+    }))
     .filter(({ distanceM }) => distanceM <= radiusM);
 
-  found.sort((a, b) =>
-    query.sort === 'price'
-      ? a.summary.estimatedHourlyCostPaise - b.summary.estimatedHourlyCostPaise ||
-        a.distanceM - b.distanceM
-      : a.distanceM - b.distanceM || a.summary.id.localeCompare(b.summary.id),
-  );
+  // Best match needs every candidate scored before paging; the other sorts only the page.
+  const best = query.sort === 'best';
+  const allScores = best
+    ? await chargerScores(
+        found.map((c) => c.row.id),
+        now,
+      )
+    : null;
+  const ranks =
+    allScores &&
+    rankMatches(
+      found.map((c) => ({
+        id: c.row.id,
+        distanceKm: c.distanceM / 1000,
+        hourlyCostPaise: c.hourlyCost,
+        powerKw: c.row.powerKw.toNumber(),
+        ...allScores.get(c.row.id)!,
+      })),
+      query.preset,
+      query.radiusKm,
+    );
+
+  found.sort((a, b) => {
+    if (ranks) return ranks.get(a.row.id)!.rank - ranks.get(b.row.id)!.rank;
+    if (query.sort === 'price') return a.hourlyCost - b.hourlyCost || a.distanceM - b.distanceM;
+    return a.distanceM - b.distanceM || a.row.id.localeCompare(b.row.id);
+  });
 
   const start = (query.page - 1) * query.limit;
-  const page = found.slice(start, start + query.limit).map(({ summary }) => summary);
-  const ratings = await ratingSummaries(page.map((c) => c.id));
+  const page = found.slice(start, start + query.limit);
+  const ids = page.map((c) => c.row.id);
+  const [ratings, scores] = await Promise.all([
+    ratingSummaries(ids),
+    allScores ?? chargerScores(ids, now),
+  ]);
   return {
-    items: page.map((c) => ({ ...c, rating: ratings.get(c.id) ?? null })),
+    items: page.map(({ row, distanceM }) => ({
+      ...toSummary(row, distanceM, ratings.get(row.id) ?? null, scores.get(row.id)!),
+      match: ranks?.get(row.id) ?? null,
+    })),
     meta: { page: query.page, limit: query.limit, total: found.length },
     truncated,
   };

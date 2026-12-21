@@ -84,7 +84,7 @@ export function createApp({
   api.use(authRouter(limiters));
   api.use(usersRouter());
   api.use(hostsRouter());
-  api.use(searchRouter()); // before chargersRouter: /chargers/search is not a charger id
+  api.use(searchRouter(clock)); // before chargersRouter: /chargers/search is not a charger id
   api.use(chargersRouter());
   api.use(availabilityRouter(clock));
   api.use(trustRouter(clock));
