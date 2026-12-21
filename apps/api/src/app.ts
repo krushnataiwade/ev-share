@@ -21,6 +21,7 @@ import { createNominatimGeocoder, type Geocoder } from './modules/geocode/geocod
 import { geocodeRouter } from './modules/geocode/geocode.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { hostsRouter } from './modules/hosts/hosts.routes';
+import { adminRouter } from './modules/admin/admin.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
 import { searchRouter } from './modules/search/search.routes';
 import { usersRouter } from './modules/users/users.routes';
@@ -83,13 +84,14 @@ export function createApp({
   api.use(limiters.global);
   api.use(authRouter(limiters));
   api.use(usersRouter());
-  api.use(hostsRouter());
+  api.use(hostsRouter(clock));
   api.use(searchRouter(clock)); // before chargersRouter: /chargers/search is not a charger id
   api.use(chargersRouter());
   api.use(availabilityRouter(clock));
   api.use(trustRouter(clock));
   api.use(bookingsRouter(clock));
   api.use(notificationsRouter());
+  api.use(adminRouter(clock));
   api.use(estimatesRouter());
   api.use(geocodeRouter(geocoder, limiters.geocode));
   api.use(assistantRouter({ model: assistantModel, geocoder, clock, limiter: limiters.assistant }));

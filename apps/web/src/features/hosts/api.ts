@@ -1,6 +1,7 @@
 import type {
   BecomeHostInput,
   ChargerDto,
+  HostEarningsDto,
   HostProfileDto,
   UpdateHostProfileInput,
 } from '@ev-share/shared';
@@ -13,4 +14,5 @@ export const hostsApi = {
   update: (input: UpdateHostProfileInput) =>
     apiRequest<HostProfileDto>('/hosts/me', { method: 'PATCH', body: JSON.stringify(input) }),
   myChargers: () => apiRequest<ChargerDto[]>('/hosts/me/chargers'),
+  earnings: () => apiRequest<HostEarningsDto>('/hosts/me/earnings'),
 };

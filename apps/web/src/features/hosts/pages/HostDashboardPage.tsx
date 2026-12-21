@@ -9,6 +9,7 @@ import { assetUrl } from '@/lib/api';
 import { ChargerStatusBadge } from '@/features/chargers/components/ChargerStatusBadge';
 import { formatPrice } from '@/features/chargers/format';
 import { BecomeHostCard } from '../components/BecomeHostCard';
+import { EarningsCard } from '../components/EarningsCard';
 import { useHostProfile, useIsHost, useMyChargers } from '../hooks';
 
 function ChargerRow({ charger }: { charger: ChargerDto }) {
@@ -102,6 +103,8 @@ export function HostDashboardPage() {
           </Button>
         </div>
       </div>
+
+      <EarningsCard />
 
       <section className="flex flex-col gap-3" aria-labelledby="my-chargers">
         <h2 id="my-chargers" className="text-lg font-semibold">

@@ -87,6 +87,17 @@ export const router = createBrowserRouter([
         ],
       },
       {
+        element: <RequireAuth roles={['ADMIN']} />,
+        children: [
+          {
+            path: 'admin',
+            lazy: async () => ({
+              Component: (await import('@/features/admin/pages/AdminPage')).AdminPage,
+            }),
+          },
+        ],
+      },
+      {
         element: <RequireAuth roles={['HOST']} />,
         children: [
           {

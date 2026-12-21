@@ -10,6 +10,7 @@ export * from './domain/simulation';
 export * from './domain/scores';
 export * from './domain/time';
 export * from './money';
+export * from './schemas/admin';
 export * from './schemas/assistant';
 export * from './schemas/auth';
 export * from './schemas/bookings';

@@ -45,8 +45,8 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.browser } },
   },
   {
-    // Build scripts report progress on the console.
-    files: ['scripts/**/*.mjs'],
+    // Build scripts and the make-admin command report to the console.
+    files: ['scripts/**/*.mjs', 'apps/api/src/makeAdmin.ts'],
     rules: { 'no-console': 'off' },
   },
   {

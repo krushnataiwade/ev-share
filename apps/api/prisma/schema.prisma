@@ -134,6 +134,7 @@ model User {
   favorites         Favorite[]
   reports           Report[]           @relation("ReportReporter")
   resolvedReports   Report[]           @relation("ReportResolver")
+  adminActions      AdminAuditLog[]
 }
 
 /// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
@@ -512,4 +513,21 @@ model Report {
 
   @@index([status, createdAt])
   @@index([chargerId, category, createdAt])
+}
+
+/// Every admin change, with who, what, why and the before/after values (PROJECT_CONTEXT §14).
+model AdminAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  adminId    String   @db.Uuid
+  admin      User     @relation(fields: [adminId], references: [id], onDelete: Restrict)
+  /// e.g. USER_SUSPENDED, CHARGER_SUSPENDED, REPORT_RESOLVED, REVIEW_HIDDEN
+  action     String   @db.VarChar(60)
+  targetType String   @db.VarChar(30)
+  targetId   String   @db.Uuid
+  reason     String?  @db.VarChar(500)
+  details    Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
 }

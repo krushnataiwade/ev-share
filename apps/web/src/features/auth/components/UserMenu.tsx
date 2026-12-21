@@ -1,4 +1,13 @@
-import { CalendarClock, ChevronDown, Heart, Inbox, LogOut, PlugZap, UserRound } from 'lucide-react';
+import {
+  CalendarClock,
+  ChevronDown,
+  Heart,
+  Inbox,
+  ShieldCheck,
+  LogOut,
+  PlugZap,
+  UserRound,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import {
@@ -82,6 +91,14 @@ export function UserMenu() {
             <Link to="/host/bookings">
               <Inbox aria-hidden="true" />
               Booking requests
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {user.roles.includes('ADMIN') && (
+          <DropdownMenuItem asChild>
+            <Link to="/admin">
+              <ShieldCheck aria-hidden="true" />
+              Admin
             </Link>
           </DropdownMenuItem>
         )}

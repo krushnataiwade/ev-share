@@ -6,12 +6,21 @@ import { hostsApi } from './api';
 export const hostKeys = {
   profile: ['host', 'profile'] as const,
   chargers: ['host', 'chargers'] as const,
+  earnings: ['host', 'earnings'] as const,
 };
 
 export const useIsHost = () => useAuthStore((s) => s.user?.roles.includes('HOST') ?? false);
 
 export function useHostProfile() {
   return useQuery({ queryKey: hostKeys.profile, queryFn: hostsApi.me, enabled: useIsHost() });
+}
+
+export function useHostEarnings() {
+  return useQuery({
+    queryKey: hostKeys.earnings,
+    queryFn: hostsApi.earnings,
+    enabled: useIsHost(),
+  });
 }
 
 export function useMyChargers() {
