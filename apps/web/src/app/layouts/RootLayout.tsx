@@ -45,7 +45,7 @@ export function RootLayout() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <Link
             to="/"
-            className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap"
+            className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold tracking-tight whitespace-nowrap"
           >
             <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Zap className="size-4" aria-hidden="true" />
@@ -56,7 +56,7 @@ export function RootLayout() {
             <nav aria-label="Main">
               <NavLink
                 to="/find"
-                className="rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:text-foreground"
+                className="rounded-md px-2 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
               >
                 {/* Short on phones so the header fits on one line. */}
                 <span className="sm:hidden">Find</span>

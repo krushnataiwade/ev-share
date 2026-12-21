@@ -47,8 +47,8 @@ export function LandingPage() {
           <Badge variant="secondary" className="w-fit">
             Private EV charger sharing · India
           </Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-            Charge at a neighbour&apos;s charger, without the guesswork.
+          <h1 className="text-4xl leading-[1.08] font-semibold text-balance sm:text-6xl">
+            Charge at a neighbour&apos;s. <span className="text-primary">Skip the queue.</span>
           </h1>
           <p className="max-w-xl text-lg text-pretty text-muted-foreground">
             EV Share connects EV drivers with private chargers at homes, housing societies and small
@@ -98,7 +98,7 @@ export function LandingPage() {
           <div className="mt-8 grid gap-6 md:grid-cols-3">
             {PILLARS.map(({ icon: Icon, title, body }) => (
               <div key={title} className="flex flex-col gap-3">
-                <span className="grid size-10 place-items-center rounded-lg bg-accent text-accent-foreground">
+                <span className="grid size-11 place-items-center rounded-xl bg-accent text-primary">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <h3 className="font-semibold">{title}</h3>
@@ -115,7 +115,7 @@ export function LandingPage() {
         </h2>
         <ul className="mt-6 grid gap-3 sm:grid-cols-2">
           {HONESTY.map((line) => (
-            <li key={line} className="rounded-lg border bg-card p-4 text-sm">
+            <li key={line} className="rounded-xl border bg-card p-4 text-sm">
               {line}
             </li>
           ))}

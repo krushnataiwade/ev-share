@@ -8,11 +8,13 @@ import {
 import { Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { FormError, SelectField, TextField } from '@/components/form';
+import { Ring } from '@/components/Ring';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDuration } from '@/features/chargers/format';
 import { fieldErrors } from '@/lib/api';
+import { cn } from 'cn';
 import { useBookingStep } from '../hooks';
 
 const END_REASONS: Record<SessionEndReason, string> = {
@@ -144,9 +146,9 @@ function StartSession({ booking }: { booking: BookingDto }) {
 
 function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div>
+    <div className="rounded-lg bg-muted/60 p-3">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{children}</dd>
+      <dd className="font-display text-lg font-semibold tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -166,35 +168,31 @@ function SessionProgress({ booking, session }: { booking: BookingDto; session: S
       </div>
 
       {battery && progress.socPct !== null && (
-        <div className="flex flex-col gap-1">
-          <div className="flex justify-between gap-2">
-            <span className="font-medium">Battery {number(progress.socPct)}%</span>
-            <span className="text-muted-foreground">
-              {battery.startSocPct}% → {battery.targetSocPct}%
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-5">
           <div
             role="progressbar"
             aria-label="Battery charge"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress.socPct}
-            className="relative h-4 overflow-hidden rounded-full bg-muted"
           >
-            <div
-              className="relative h-full overflow-hidden rounded-full bg-primary transition-[width] duration-700"
-              style={{ width: `${progress.socPct}%` }}
-            >
-              {active && (
-                <span className="ev-shimmer absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent" />
-              )}
-            </div>
-            {active && (
+            <Ring value={progress.socPct} marker={battery.targetSocPct} size={112} thickness={10}>
               <Zap
-                className="ev-glow absolute top-1/2 left-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 fill-amber-300 text-amber-500"
+                className={cn(
+                  'size-7',
+                  active ? 'ev-glow fill-amber-300 text-amber-500' : 'text-muted-foreground',
+                )}
                 aria-hidden="true"
               />
-            )}
+            </Ring>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="font-display text-2xl font-semibold tabular-nums">
+              Battery {number(progress.socPct)}%
+            </span>
+            <span className="text-muted-foreground">
+              Started at {battery.startSocPct}% · target {battery.targetSocPct}% (the dark dot)
+            </span>
           </div>
         </div>
       )}

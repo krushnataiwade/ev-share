@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { FormError } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { timeAgo } from '@/lib/relativeTime';
 import { cn } from 'cn';
@@ -19,28 +20,154 @@ import {
 const TABS = ['Overview', 'Reports', 'Users', 'Chargers', 'Audit log'] as const;
 type Tab = (typeof TABS)[number];
 
-function Overview() {
+/** "Report put under review" from REPORT_UNDER_REVIEW. */
+function actionLabel(action: string) {
+  const words = action.replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function Overview({ onOpenReports }: { onOpenReports: () => void }) {
   const { data, error } = useAdminStats();
   if (error) return <FormError error={error} title="Could not load the numbers" />;
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  const tiles: [string, number, string?][] = [
-    ['Users', data.users, `${data.suspendedUsers} suspended`],
-    ['Hosts', data.hosts],
-    ['Published chargers', data.activeChargers, `${data.suspendedChargers} suspended`],
-    ['Bookings', data.bookings.total, `${data.bookings.upcoming} upcoming`],
-    ['Completed', data.bookings.completed, `${data.bookings.cancelled} cancelled`],
-    ['Open reports', data.openReports],
+  const numbers: { label: string; value: number; hint?: string; alert?: boolean }[] = [
+    { label: 'Users', value: data.users, hint: `${data.suspendedUsers} suspended` },
+    { label: 'Hosts', value: data.hosts },
+    {
+      label: 'Published chargers',
+      value: data.activeChargers,
+      hint: `${data.suspendedChargers} suspended`,
+    },
+    { label: 'Bookings', value: data.bookings.total, hint: `${data.bookings.upcoming} upcoming` },
+    {
+      label: 'Completed',
+      value: data.bookings.completed,
+      hint: `${data.bookings.cancelled} cancelled`,
+    },
+    { label: 'Open reports', value: data.openReports, alert: data.openReports > 0 },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {tiles.map(([label, value, hint]) => (
-        <div key={label} className="flex flex-col gap-0.5 rounded-lg border p-3">
-          <dt className="text-xs text-muted-foreground">{label}</dt>
-          <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
-          {hint && <dd className="text-xs text-muted-foreground">{hint}</dd>}
+    <div className="flex flex-col gap-8">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+        {numbers.map(({ label, value, hint, alert }) => (
+          <div key={label} className="flex flex-col gap-0.5 bg-card p-4">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd
+              className={cn(
+                'font-display text-3xl font-semibold tabular-nums',
+                alert && 'text-amber-700',
+              )}
+            >
+              {value}
+            </dd>
+            {hint && <dd className="text-xs text-muted-foreground">{hint}</dd>}
+          </div>
+        ))}
+      </dl>
+      <NeedsAttention onOpenReports={onOpenReports} />
+      <RecentActions />
+    </div>
+  );
+}
+
+/** Up to three open reports, with a way into the Reports tab. */
+function NeedsAttention({ onOpenReports }: { onOpenReports: () => void }) {
+  const { data, error } = useAdminReports(false);
+  return (
+    <section aria-labelledby="attention-heading" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="attention-heading" className="text-lg font-semibold">
+          Needs attention
+        </h2>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={onOpenReports}>
+          All reports
+        </Button>
+      </div>
+      <FormError error={error} title="Could not load reports" />
+      {data?.length === 0 && (
+        <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
+          Nothing open. All clear.
+        </p>
+      )}
+      {data && data.length > 0 && (
+        <ul className="flex flex-col divide-y rounded-xl border bg-card">
+          {data.slice(0, 3).map((report) => (
+            <li key={report.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
+              <span
+                className={cn(
+                  'shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold',
+                  report.category === 'SAFETY'
+                    ? 'bg-red-50 text-red-700'
+                    : 'bg-accent text-accent-foreground',
+                )}
+              >
+                {REPORT_CATEGORY_LABELS[report.category]}
+              </span>
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="line-clamp-2 font-medium">{report.description}</p>
+                <p className="text-muted-foreground">
+                  {[report.chargerTitle, timeAgo(new Date(report.createdAt))]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" onClick={onOpenReports}>
+                Review
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function RecentActions() {
+  const { data, error } = useAuditLogs();
+  return (
+    <section aria-labelledby="recent-heading" className="flex flex-col gap-2">
+      <h2 id="recent-heading" className="text-lg font-semibold">
+        Recent admin actions
+      </h2>
+      <FormError error={error} title="Could not load the audit log" />
+      {data?.length === 0 && <p className="text-sm text-muted-foreground">No admin changes yet.</p>}
+      {data && data.length > 0 && (
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th scope="col" className="px-4 py-2 font-medium">
+                  When
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Action
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Reason given
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.slice(0, 5).map((entry) => (
+                <tr key={entry.id} className="border-b align-top last:border-0">
+                  <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
+                    {timeAgo(new Date(entry.createdAt))}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <span className="font-medium">{actionLabel(entry.action)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {entry.targetType.toLowerCase()} {entry.targetId.slice(0, 8)} · by{' '}
+                      {entry.adminName}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{entry.reason ?? '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ))}
-    </dl>
+      )}
+    </section>
   );
 }
 
@@ -62,7 +189,7 @@ function Reports() {
       {data?.length === 0 && <p className="text-sm text-muted-foreground">No open reports.</p>}
       <ul className="flex flex-col gap-3">
         {data?.map((report) => (
-          <li key={report.id} className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          <li key={report.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{REPORT_CATEGORY_LABELS[report.category]}</span>
               <Badge variant={report.status === 'OPEN' ? 'destructive' : 'outline'}>
@@ -163,7 +290,7 @@ function Users() {
     <div className="flex flex-col gap-3">
       <SearchBox value={q} onChange={setQ} label="Search by name or email" />
       <FormError error={error} title="Could not load users" />
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col divide-y rounded-xl border bg-card">
         {data?.map((user) => (
           <li key={user.id} className="flex flex-col gap-2 p-3 text-sm">
             <span className="flex flex-wrap items-center gap-2">
@@ -214,7 +341,7 @@ function Chargers() {
     <div className="flex flex-col gap-3">
       <SearchBox value={q} onChange={setQ} label="Search by title or city" />
       <FormError error={error} title="Could not load chargers" />
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <ul className="flex flex-col divide-y rounded-xl border bg-card">
         {data?.map((charger) => (
           <li key={charger.id} className="flex flex-col gap-2 p-3 text-sm">
             <span className="flex flex-wrap items-center gap-2">
@@ -262,11 +389,11 @@ function AuditLog() {
     <div className="flex flex-col gap-3">
       <FormError error={error} title="Could not load the audit log" />
       {data?.length === 0 && <p className="text-sm text-muted-foreground">No admin changes yet.</p>}
-      <ol className="flex flex-col divide-y rounded-lg border">
+      <ol className="flex flex-col divide-y rounded-xl border bg-card">
         {data?.map((entry) => (
           <li key={entry.id} className="flex flex-col gap-0.5 p-3 text-sm">
             <span>
-              <span className="font-medium">{entry.action.replaceAll('_', ' ').toLowerCase()}</span>{' '}
+              <span className="font-medium">{actionLabel(entry.action)}</span>{' '}
               <span className="text-muted-foreground">
                 by {entry.adminName} · {timeAgo(new Date(entry.createdAt))}
               </span>
@@ -286,10 +413,19 @@ export function AdminPage() {
   const [tab, setTab] = useState<Tab>('Overview');
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8 sm:px-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
-        <p className="text-muted-foreground">
-          Every change needs a reason and is written to the audit log.
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div>
+          <h1 className="text-3xl font-semibold">Admin</h1>
+          <p className="text-muted-foreground">
+            Every change needs a reason and is written to the audit log.
+          </p>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {new Date().toLocaleDateString('en-IN', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          })}
         </p>
       </div>
       <nav aria-label="Admin sections" className="flex flex-wrap gap-1 border-b">
@@ -310,7 +446,7 @@ export function AdminPage() {
           </button>
         ))}
       </nav>
-      {tab === 'Overview' && <Overview />}
+      {tab === 'Overview' && <Overview onOpenReports={() => setTab('Reports')} />}
       {tab === 'Reports' && <Reports />}
       {tab === 'Users' && <Users />}
       {tab === 'Chargers' && <Chargers />}

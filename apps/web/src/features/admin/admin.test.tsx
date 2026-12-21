@@ -79,6 +79,7 @@ describe('AdminPage', () => {
     const { fetchMock, user } = renderWith(<AdminPage />, (url, init) => {
       if (init?.method === 'PATCH') return new Response(null, { status: 204 });
       if (url.includes('/admin/reports')) return ok([report]);
+      if (url.includes('/admin/audit-logs')) return ok([]);
       return ok(stats);
     });
 

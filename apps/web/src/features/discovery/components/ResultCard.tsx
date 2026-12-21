@@ -1,6 +1,7 @@
 import { type ChargerSummaryDto, CONNECTORS, formatPaise } from '@ev-share/shared';
 import { BadgeCheck, CalendarCheck, MapPin, PlugZap, ShieldCheck, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router';
+import { Ring } from '@/components/Ring';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/features/chargers/format';
 import { ScoreBreakdown } from '@/features/trust/components/ScoreBreakdown';
@@ -22,7 +23,7 @@ export function ResultCard({ charger, highlighted = false, onHover = () => {} }:
         onFocus={() => onHover(charger.id)}
         onBlur={() => onHover(null)}
         className={cn(
-          'flex gap-4 rounded-lg border bg-card p-3 transition-colors hover:bg-accent/50',
+          'flex gap-4 rounded-xl border bg-card p-3 shadow-xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md',
           highlighted && 'border-primary ring-1 ring-primary',
         )}
       >
@@ -34,7 +35,7 @@ export function ResultCard({ charger, highlighted = false, onHover = () => {} }:
             className="size-20 shrink-0 rounded-md border object-cover sm:size-24"
           />
         ) : (
-          <span className="grid size-20 shrink-0 place-items-center rounded-md bg-primary/10 text-primary sm:size-24">
+          <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-accent text-primary sm:size-24">
             <PlugZap className="size-7" aria-hidden="true" />
           </span>
         )}
@@ -106,28 +107,35 @@ export function ResultCard({ charger, highlighted = false, onHover = () => {} }:
         </span>
       </Link>
       {charger.match && (
-        <div className="mt-1 rounded-lg border border-dashed px-3 py-2 text-xs">
-          <p>
-            <span className="font-semibold text-primary">Match {charger.match.score}</span> ·{' '}
-            {charger.match.explanation}
-          </p>
-          {charger.match.caveats.map((caveat) => (
-            <p key={caveat} className="text-muted-foreground">
-              {caveat}
+        <div className="mt-1.5 flex gap-3 rounded-xl border bg-card px-3 py-2.5 text-xs">
+          <Ring value={charger.match.score} size={40} thickness={4}>
+            <span aria-hidden="true" className="font-display text-sm font-semibold">
+              {charger.match.score}
+            </span>
+          </Ring>
+          <div className="min-w-0 flex-1">
+            <p>
+              <span className="sr-only">Match {charger.match.score}</span>{' '}
+              {charger.match.explanation}
             </p>
-          ))}
-          <details className="pt-1">
-            <summary className="cursor-pointer font-medium text-primary">
-              How is this calculated?
-            </summary>
-            <div className="pt-2">
-              <ScoreBreakdown factors={charger.match.factors} total={charger.match.score} />
-              <p className="pt-2 text-muted-foreground">
-                Ranked by fixed, transparent rules (not AI). Change what it favours with “Best match
-                favours”.
+            {charger.match.caveats.map((caveat) => (
+              <p key={caveat} className="text-muted-foreground">
+                {caveat}
               </p>
-            </div>
-          </details>
+            ))}
+            <details className="pt-1">
+              <summary className="cursor-pointer font-medium text-primary">
+                How is this calculated?
+              </summary>
+              <div className="pt-2">
+                <ScoreBreakdown factors={charger.match.factors} total={charger.match.score} />
+                <p className="pt-2 text-muted-foreground">
+                  Ranked by fixed, transparent rules (not AI). Change what it favours with “Best
+                  match favours”.
+                </p>
+              </div>
+            </details>
+          </div>
         </div>
       )}
     </li>
