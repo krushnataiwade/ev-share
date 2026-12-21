@@ -1,5 +1,5 @@
 import { type ChargerSummaryDto, CONNECTORS, formatPaise } from '@ev-share/shared';
-import { BadgeCheck, MapPin, PlugZap, Zap } from 'lucide-react';
+import { BadgeCheck, MapPin, PlugZap, Star, Zap } from 'lucide-react';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { formatPrice } from '@/features/chargers/format';
@@ -8,11 +8,11 @@ import { cn } from 'cn';
 
 interface ResultCardProps {
   charger: ChargerSummaryDto;
-  highlighted: boolean;
-  onHover: (id: string | null) => void;
+  highlighted?: boolean;
+  onHover?: (id: string | null) => void;
 }
 
-export function ResultCard({ charger, highlighted, onHover }: ResultCardProps) {
+export function ResultCard({ charger, highlighted = false, onHover = () => {} }: ResultCardProps) {
   return (
     <li onMouseEnter={() => onHover(charger.id)} onMouseLeave={() => onHover(null)}>
       <Link
@@ -39,10 +39,24 @@ export function ResultCard({ charger, highlighted, onHover }: ResultCardProps) {
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-start justify-between gap-2">
             <span className="line-clamp-2 font-medium">{charger.title}</span>
-            <span className="shrink-0 text-sm font-medium text-muted-foreground">
-              {charger.distanceKm.toFixed(1)} km
-            </span>
+            {charger.distanceKm !== null && (
+              <span className="shrink-0 text-sm font-medium text-muted-foreground">
+                {charger.distanceKm.toFixed(1)} km
+              </span>
+            )}
           </span>
+          {charger.rating && (
+            <span className="flex items-center gap-1 text-sm">
+              <Star
+                className="size-3.5 shrink-0 fill-amber-400 text-amber-400"
+                aria-hidden="true"
+              />
+              <span className="font-medium">{charger.rating.average.toFixed(1)}</span>
+              <span className="text-muted-foreground">
+                ({charger.rating.count} {charger.rating.count === 1 ? 'review' : 'reviews'})
+              </span>
+            </span>
+          )}
           <span className="flex items-center gap-1 text-sm text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">

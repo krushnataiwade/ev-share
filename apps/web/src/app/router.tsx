@@ -64,6 +64,12 @@ export const router = createBrowserRouter([
             }),
           },
           {
+            path: 'favorites',
+            lazy: async () => ({
+              Component: (await import('@/features/trust/pages/FavoritesPage')).FavoritesPage,
+            }),
+          },
+          {
             // Drivers, the charger's host and admins; anyone else gets 404 from the API.
             path: 'bookings/:id',
             lazy: async () => ({

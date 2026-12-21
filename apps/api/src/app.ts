@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createRateLimiters } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { assistantRouter } from './modules/assistant/assistant.routes';
+import { trustRouter } from './modules/trust/trust.routes';
 import { type ChatModel, createGeminiModel } from './modules/assistant/provider';
 import { authRouter } from './modules/auth/auth.routes';
 import { availabilityRouter } from './modules/availability/availability.routes';
@@ -86,6 +87,7 @@ export function createApp({
   api.use(searchRouter()); // before chargersRouter: /chargers/search is not a charger id
   api.use(chargersRouter());
   api.use(availabilityRouter(clock));
+  api.use(trustRouter(clock));
   api.use(bookingsRouter(clock));
   api.use(notificationsRouter());
   api.use(estimatesRouter());

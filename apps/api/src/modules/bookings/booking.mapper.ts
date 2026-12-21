@@ -1,6 +1,7 @@
 import { type BookingDto, checkInWindow } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
 import { toSessionDto } from '../sessions/session.mapper';
+import { reviewDeadline, toReviewDto } from '../trust/review.mapper';
 import type { NoticeContext } from './notices';
 import { policyOf } from './policy';
 
@@ -42,6 +43,17 @@ export const BOOKING_INCLUDE = {
     },
   },
   session: true,
+  review: {
+    select: {
+      id: true,
+      rating: true,
+      comment: true,
+      createdAt: true,
+      hostReply: true,
+      hostRepliedAt: true,
+      status: true,
+    },
+  },
   events: {
     select: { fromStatus: true, toStatus: true, actorType: true, note: true, createdAt: true },
     orderBy: { createdAt: 'asc' },
@@ -98,6 +110,13 @@ export function toBookingDto(row: BookingRow, viewerRole: ViewerRole, now: Date)
     checkInOpensAt: checkIn.opensAt.toISOString(),
     checkInClosesAt: checkIn.closesAt.toISOString(),
     session: toSessionDto(row, now),
+    review: row.review ? toReviewDto(row.review, row.user.name) : null,
+    canReview:
+      viewerRole === 'DRIVER' &&
+      row.status === 'COMPLETED' &&
+      !row.review &&
+      row.completedAt !== null &&
+      now < reviewDeadline(row.completedAt),
     viewerRole,
     location: showLocation
       ? {

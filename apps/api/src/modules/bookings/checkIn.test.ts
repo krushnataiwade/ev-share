@@ -232,6 +232,16 @@ describe('access failure', () => {
       title: 'Driver could not reach the charger',
       body: expect.stringContaining('Gate was locked and nobody answered'),
     });
+    // The admins get a report too (Phase 7).
+    expect(await prisma.report.findMany()).toEqual([
+      expect.objectContaining({
+        reporterId: driver.user.id,
+        chargerId: charger.id,
+        bookingId: booking.id,
+        category: 'NOT_ACCESSIBLE_ON_ARRIVAL',
+        description: 'Gate was locked and nobody answered',
+      }),
+    ]);
   });
 });
 

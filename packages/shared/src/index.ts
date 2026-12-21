@@ -18,4 +18,5 @@ export * from './schemas/estimates';
 export * from './schemas/hosts';
 export * from './schemas/search';
 export * from './schemas/sessions';
+export * from './schemas/trust';
 export * from './schemas/vehicles';

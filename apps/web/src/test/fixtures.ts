@@ -102,6 +102,7 @@ export const testSummary: ChargerSummaryDto = {
   host: { displayName: 'Asha', verificationStatus: 'UNVERIFIED' },
   verificationStatus: 'UNVERIFIED',
   isDemo: false,
+  rating: null,
 };
 
 /** A confirmed one-hour booking of testCharger, Mon 21 Dec 2026, 6–7 pm in India. */
@@ -156,6 +157,8 @@ export const testBooking: BookingDto = {
       createdAt: '2026-12-20T10:00:00.000Z',
     },
   ],
+  review: null,
+  canReview: false,
   isDemo: false,
   createdAt: '2026-12-20T10:00:00.000Z',
 };

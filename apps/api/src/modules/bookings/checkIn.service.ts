@@ -181,6 +181,18 @@ export async function reportAccessFailure(
       checkInCodeHash: null,
     },
     notify: notices.accessFailure(noticeContext(row, note)),
+    // Also a report for the admins: repeated access failures matter for reliability (Phase 8).
+    after: async (tx) => {
+      await tx.report.create({
+        data: {
+          reporterId: viewer.userId,
+          chargerId: row.charger.id,
+          bookingId: row.id,
+          category: 'NOT_ACCESSIBLE_ON_ARRIVAL',
+          description: note,
+        },
+      });
+    },
   });
   return toBookingDto(await reload(id), role, now);
 }

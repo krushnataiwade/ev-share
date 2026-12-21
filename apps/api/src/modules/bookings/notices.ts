@@ -184,7 +184,7 @@ export const notices = {
       userId: c.driverId,
       type: 'BOOKING_COMPLETED',
       title: 'Booking completed',
-      body: `${c.chargerTitle}, ${when(c)} has ended.`,
+      body: `${c.chargerTitle}, ${when(c)} has ended. How was it? You can leave a review for 14 days.`,
       bookingId: c.bookingId,
     },
   ],

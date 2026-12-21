@@ -4,9 +4,11 @@ import {
   type ChargerSummaryDto,
   haversineMeters,
   type PageMeta,
+  type RatingSummaryDto,
 } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
+import { ratingSummaries } from '../trust/reviews.service';
 
 /**
  * Upper bound on chargers read for one search. The bounding box keeps this small; if a dense
@@ -14,7 +16,7 @@ import { prisma } from '../../lib/prisma';
  */
 export const MAX_CANDIDATES = 2000;
 
-const SUMMARY_SELECT = {
+export const SUMMARY_SELECT = {
   id: true,
   title: true,
   locality: true,
@@ -33,7 +35,7 @@ const SUMMARY_SELECT = {
   host: { select: { hostProfile: { select: { displayName: true, verificationStatus: true } } } },
 } satisfies Prisma.ChargerSelect;
 
-type SummaryRow = Prisma.ChargerGetPayload<{ select: typeof SUMMARY_SELECT }>;
+export type SummaryRow = Prisma.ChargerGetPayload<{ select: typeof SUMMARY_SELECT }>;
 
 /** An hour of charging at full charger power, so per-hour and per-kWh prices compare. */
 export const estimatedHourlyCost = (row: {
@@ -43,7 +45,11 @@ export const estimatedHourlyCost = (row: {
 }) =>
   row.pricingModel === 'PER_HOUR' ? row.priceAmount : Math.round(row.priceAmount * row.powerKw);
 
-function toSummary(row: SummaryRow, distanceM: number): ChargerSummaryDto {
+export function toSummary(
+  row: SummaryRow,
+  distanceM: number | null,
+  rating: RatingSummaryDto | null,
+): ChargerSummaryDto {
   const powerKw = row.powerKw.toNumber();
   return {
     id: row.id,
@@ -52,7 +58,7 @@ function toSummary(row: SummaryRow, distanceM: number): ChargerSummaryDto {
     city: row.city,
     approxLatitude: row.approxLatitude.toNumber(),
     approxLongitude: row.approxLongitude.toNumber(),
-    distanceKm: Math.round(distanceM / 100) / 10,
+    distanceKm: distanceM === null ? null : Math.round(distanceM / 100) / 10,
     chargerType: row.chargerType,
     powerKw,
     connectorTypes: row.connectorTypes,
@@ -67,6 +73,7 @@ function toSummary(row: SummaryRow, distanceM: number): ChargerSummaryDto {
     },
     verificationStatus: row.verificationStatus,
     isDemo: row.isDemo,
+    rating,
   };
 }
 
@@ -106,7 +113,7 @@ export async function searchChargers(
         latitude: row.approxLatitude.toNumber(),
         longitude: row.approxLongitude.toNumber(),
       });
-      return { summary: toSummary(row, distanceM), distanceM };
+      return { summary: toSummary(row, distanceM, null), distanceM };
     })
     .filter(({ distanceM }) => distanceM <= radiusM);
 
@@ -118,8 +125,10 @@ export async function searchChargers(
   );
 
   const start = (query.page - 1) * query.limit;
+  const page = found.slice(start, start + query.limit).map(({ summary }) => summary);
+  const ratings = await ratingSummaries(page.map((c) => c.id));
   return {
-    items: found.slice(start, start + query.limit).map(({ summary }) => summary),
+    items: page.map((c) => ({ ...c, rating: ratings.get(c.id) ?? null })),
     meta: { page: query.page, limit: query.limit, total: found.length },
     truncated,
   };

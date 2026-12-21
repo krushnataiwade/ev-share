@@ -8,6 +8,7 @@ import type {
   PricingModel,
   VerificationStatus,
 } from '../constants/domain';
+import type { RatingSummaryDto } from './trust';
 
 export const MAX_SEARCH_RADIUS_KM = 50;
 export const SEARCH_SORTS = ['distance', 'price'] as const;
@@ -46,8 +47,8 @@ export interface ChargerSummaryDto {
   city: string;
   approxLatitude: number;
   approxLongitude: number;
-  /** From the searched point to the approximate location, to 0.1 km. */
-  distanceKm: number;
+  /** From the searched point to the approximate location, to 0.1 km; null without a point (favourites). */
+  distanceKm: number | null;
   chargerType: ChargerType;
   powerKw: number;
   connectorTypes: ConnectorType[];
@@ -63,6 +64,8 @@ export interface ChargerSummaryDto {
   host: { displayName: string; verificationStatus: VerificationStatus };
   verificationStatus: VerificationStatus;
   isDemo: boolean;
+  /** Published reviews; null when there are none. */
+  rating: RatingSummaryDto | null;
 }
 
 export const geocodeQuerySchema = z.object({

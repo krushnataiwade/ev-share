@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BookingForm } from '@/features/bookings/components/BookingForm';
 import { assetUrl } from '@/lib/api';
+import { ChargerReviews } from '@/features/trust/components/ChargerReviews';
+import { FavoriteButton } from '@/features/trust/components/FavoriteButton';
+import { ReportProblem } from '@/features/trust/components/ReportProblem';
 import { useAuthStore } from '@/stores/auth';
 import { ApproximateAreaMap } from '../components/ApproximateAreaMap';
 import { ChargingCalculator } from '../components/ChargingCalculator';
@@ -193,6 +196,11 @@ export function ChargerDetailPage() {
               ))}
               {data.isDemo && <Badge variant="outline">Demo listing</Badge>}
             </div>
+            {!isOwner && (
+              <div className="pt-1">
+                <FavoriteButton chargerId={data.id} />
+              </div>
+            )}
           </div>
         </div>
 
@@ -276,6 +284,12 @@ export function ChargerDetailPage() {
               </p>
             )}
           </Section>
+
+          <Section title="Reviews" description="From riders who completed a booking here.">
+            <ChargerReviews chargerId={data.id} />
+          </Section>
+
+          {!isOwner && <ReportProblem chargerId={data.id} />}
         </div>
       </div>
     </div>

@@ -87,7 +87,8 @@ export function ResultsMap({ center, radiusKm, chargers, highlighted, onHover }:
                   ` (about ${formatPaise(charger.estimatedHourlyCostPaise)}/hour)`}
               </span>
               <span className="text-xs opacity-75">
-                Approximate area · {charger.distanceKm.toFixed(1)} km away
+                Approximate area
+                {charger.distanceKm !== null && ` · ${charger.distanceKm.toFixed(1)} km away`}
               </span>
             </span>
           </Popup>

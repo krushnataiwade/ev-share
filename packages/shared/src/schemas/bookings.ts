@@ -10,6 +10,7 @@ import type {
 } from '../constants/domain';
 import type { ChargerPrivateDetails } from './chargers';
 import type { SessionDto } from './sessions';
+import type { ReviewDto } from './trust';
 import { blank, numberWithDefault, optionalText, uuidSchema } from './common';
 
 /** Free slots are served for at most this many days per request. */
@@ -169,6 +170,10 @@ export interface BookingDto {
   checkInClosesAt: string;
   /** The simulated charging session, once started. */
   session: SessionDto | null;
+  /** The driver's review of a completed booking, with the host's reply. */
+  review: ReviewDto | null;
+  /** The driver may still review it (completed, within 14 days, not yet reviewed). */
+  canReview: boolean;
   /** How the viewer relates to this booking. */
   viewerRole: 'DRIVER' | 'HOST' | 'ADMIN';
   /**

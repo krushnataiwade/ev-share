@@ -102,6 +102,7 @@ enum NotificationType {
   BOOKING_CHECKED_IN
   BOOKING_COMPLETED
   REVIEW_REMINDER
+  REVIEW_RECEIVED
   REPORT_UPDATE
   LISTING_STATUS
 }
@@ -129,6 +130,10 @@ model User {
   hostProfile       HostProfile?
   assistantProposal AssistantProposal?
   chargers          Charger[]
+  reviews           Review[]           @relation("ReviewAuthor")
+  favorites         Favorite[]
+  reports           Report[]           @relation("ReportReporter")
+  resolvedReports   Report[]           @relation("ReportResolver")
 }
 
 /// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
@@ -224,6 +229,9 @@ model Charger {
   availabilityRules  AvailabilityRule[]
   availabilityBlocks AvailabilityBlock[]
   bookings           Booking[]
+  reviews            Review[]
+  favorites          Favorite[]
+  reports            Report[]
 
   @@index([status])
   @@index([status, approxLatitude, approxLongitude])
@@ -314,6 +322,8 @@ model Booking {
   events        BookingEvent[]
   notifications Notification[]
   session       ChargingSession?
+  review        Review?
+  reports       Report[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, startAt])
@@ -426,4 +436,80 @@ model ChargingSession {
   updatedAt               DateTime          @updatedAt @db.Timestamptz(3)
 
   @@index([status])
+}
+
+enum ReviewStatus {
+  PUBLISHED
+  HIDDEN
+}
+
+enum ReportCategory {
+  CHARGER_FAULT
+  NOT_ACCESSIBLE_ON_ARRIVAL
+  SAFETY
+  LISTING_INACCURATE
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/// One review per completed booking (bookingId is unique), written by the driver.
+model Review {
+  id            String       @id @default(uuid()) @db.Uuid
+  bookingId     String       @unique @db.Uuid
+  booking       Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  chargerId     String       @db.Uuid
+  charger       Charger      @relation(fields: [chargerId], references: [id], onDelete: Cascade)
+  authorId      String       @db.Uuid
+  author        User         @relation("ReviewAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  rating        Int          @db.SmallInt
+  comment       String?      @db.VarChar(1000)
+  hostReply     String?      @db.VarChar(1000)
+  hostRepliedAt DateTime?    @db.Timestamptz(3)
+  status        ReviewStatus @default(PUBLISHED)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @db.Timestamptz(3)
+  reports       Report[]
+
+  @@index([chargerId, status, createdAt])
+}
+
+model Favorite {
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chargerId String   @db.Uuid
+  charger   Charger  @relation(fields: [chargerId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, chargerId])
+  @@index([chargerId])
+}
+
+/// A problem report for the admins (Phase 9 resolves them).
+model Report {
+  id             String         @id @default(uuid()) @db.Uuid
+  reporterId     String         @db.Uuid
+  reporter       User           @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  chargerId      String?        @db.Uuid
+  charger        Charger?       @relation(fields: [chargerId], references: [id], onDelete: SetNull)
+  bookingId      String?        @db.Uuid
+  booking        Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  reviewId       String?        @db.Uuid
+  review         Review?        @relation(fields: [reviewId], references: [id], onDelete: SetNull)
+  category       ReportCategory
+  description    String         @db.VarChar(1000)
+  status         ReportStatus   @default(OPEN)
+  resolvedById   String?        @db.Uuid
+  resolvedBy     User?          @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolutionNote String?        @db.VarChar(1000)
+  resolvedAt     DateTime?      @db.Timestamptz(3)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([chargerId, category, createdAt])
 }

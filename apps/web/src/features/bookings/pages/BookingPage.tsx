@@ -7,6 +7,8 @@ import { PageLoading } from '@/components/PageLoading';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatPrice } from '@/features/chargers/format';
+import { ReportProblem } from '@/features/trust/components/ReportProblem';
+import { ReviewCard } from '@/features/trust/components/ReviewCard';
 import { BookingActions } from '../components/BookingActions';
 import { CheckInCard, ScannedPassCard } from '../components/CheckInCard';
 import { SessionCard } from '../components/SessionCard';
@@ -164,6 +166,7 @@ export function BookingPage() {
       )}
       <CheckInCard booking={booking} />
       <SessionCard booking={booking} />
+      <ReviewCard booking={booking} />
 
       {location && (
         <Card>
@@ -241,6 +244,8 @@ export function BookingPage() {
           </ol>
         </CardContent>
       </Card>
+
+      <ReportProblem bookingId={booking.id} />
     </div>
   );
 }
