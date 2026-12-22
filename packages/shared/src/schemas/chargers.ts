@@ -19,6 +19,7 @@ import {
   type VerificationStatus,
   WEEKDAYS,
 } from '../constants/domain';
+import type { LoadGuard } from '../domain/loadGuard';
 import { oneDecimal, optionalText } from './common';
 
 /** Highest price a host can set, in paise (₹1,000 per hour or per kWh). */
@@ -187,6 +188,38 @@ export const availabilityRulesSchema = z
   });
 export type AvailabilityRulesInput = z.input<typeof availabilityRulesSchema>;
 
+const minuteOfDay = (label: string) =>
+  z
+    .number({ error: `Choose the ${label}` })
+    .int()
+    .min(0)
+    .max(24 * 60 - SLOT_MINUTES)
+    .multipleOf(SLOT_MINUTES, `Use steps of ${SLOT_MINUTES} minutes`);
+
+/** Load Guard settings (see domain/loadGuard.ts). An end before the start runs past midnight. */
+export const loadGuardSchema = z
+  .object({
+    sanctionedLoadKw: oneDecimal('sanctioned load (kW)', 1, 100),
+    homePeakKw: oneDecimal('home use in busy hours (kW)', 0, 100),
+    busyStartMinute: minuteOfDay('start of the busy hours'),
+    busyEndMinute: minuteOfDay('end of the busy hours'),
+  })
+  .refine((guard) => guard.busyStartMinute !== guard.busyEndMinute, {
+    error: 'The busy hours must end at a different time than they start',
+    path: ['busyEndMinute'],
+  });
+
+/** `null` turns Load Guard off. */
+export const setLoadGuardSchema = z.object({ loadGuard: loadGuardSchema.nullable() });
+export type SetLoadGuardInput = z.input<typeof setLoadGuardSchema>;
+
+export interface LoadGuardDto extends LoadGuard {
+  /** Home + charger pass the sanctioned load, so the busy hours are closed to bookings. */
+  closes: boolean;
+  /** kW left in the busy hours with the charger on (negative: it would overload). */
+  headroomKw: number;
+}
+
 /** Fields only the host, admins and (later) users with a confirmed booking may see. */
 export interface ChargerPrivateDetails {
   addressLine: string;
@@ -234,6 +267,8 @@ export interface ChargerDto {
   images: ChargerImageDto[];
   /** `null` unless the viewer may see the exact location and access details. */
   privateDetails: ChargerPrivateDetails | null;
+  /** Load Guard settings, for the host and admins only; `null` when off or not visible. */
+  loadGuard: LoadGuardDto | null;
   createdAt: string;
   updatedAt: string;
 }

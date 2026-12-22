@@ -23,6 +23,8 @@ import { healthRouter } from './modules/health/health.routes';
 import { hostsRouter } from './modules/hosts/hosts.routes';
 import { adminRouter } from './modules/admin/admin.routes';
 import { notificationsRouter } from './modules/notifications/notifications.routes';
+import { meterRouter } from './modules/meter/meter.routes';
+import { createGeminiMeterReader, type MeterReader } from './modules/meter/meterReader';
 import { searchRouter } from './modules/search/search.routes';
 import { usersRouter } from './modules/users/users.routes';
 
@@ -37,6 +39,8 @@ export interface AppDependencies {
   clock?: Clock;
   /** ChargeMate's AI model; null without GEMINI_API_KEY. Tests pass a scripted fake. */
   assistantModel?: ChatModel | null;
+  /** Reads energy-meter photos; null without GEMINI_API_KEY. Tests pass a fake. */
+  meterReader?: MeterReader | null;
 }
 
 /**
@@ -53,6 +57,9 @@ export function createApp({
   clock = systemClock,
   assistantModel = env.GEMINI_API_KEY
     ? createGeminiModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
+    : null,
+  meterReader = env.GEMINI_API_KEY
+    ? createGeminiMeterReader({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL })
     : null,
 }: AppDependencies = {}): Express {
   const app = express();
@@ -90,6 +97,7 @@ export function createApp({
   api.use(availabilityRouter(clock));
   api.use(trustRouter(clock));
   api.use(bookingsRouter(clock));
+  api.use(meterRouter({ clock, reader: meterReader }));
   api.use(notificationsRouter());
   api.use(adminRouter(clock));
   api.use(estimatesRouter());

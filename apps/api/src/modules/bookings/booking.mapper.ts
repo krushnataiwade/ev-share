@@ -1,8 +1,10 @@
 import { type BookingDto, checkInWindow } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { METER_SELECT, toMeterSummary } from '../meter/meter.mapper';
 import { toSessionDto } from '../sessions/session.mapper';
 import { reviewDeadline, toReviewDto } from '../trust/review.mapper';
 import type { NoticeContext } from './notices';
+import { gatePassPath } from './gatePass';
 import { policyOf } from './policy';
 
 /** Everything a booking response needs, loaded in one query. */
@@ -42,6 +44,7 @@ export const BOOKING_INCLUDE = {
       maxDcKw: true,
     },
   },
+  meterReadings: { select: METER_SELECT },
   session: true,
   review: {
     select: {
@@ -127,6 +130,16 @@ export function toBookingDto(row: BookingRow, viewerRole: ViewerRole, now: Date)
           accessInstructions: charger.accessInstructions,
         }
       : null,
+    // The guard's link: for the driver and host while the booking is on (not for admins).
+    gatePassPath:
+      viewerRole !== 'ADMIN' && DRIVER_SEES_LOCATION.has(row.status) ? gatePassPath(row.id) : null,
+    meter: toMeterSummary(row.meterReadings, {
+      pricingModel: row.pricingModelSnapshot,
+      unitPrice: row.unitPriceSnapshot,
+      powerKw: charger.powerKw.toNumber(),
+      startAt: row.startAt,
+      endAt: row.endAt,
+    }),
     events: row.events.map((event) => ({ ...event, createdAt: event.createdAt.toISOString() })),
     isDemo: row.isDemo,
     createdAt: row.createdAt.toISOString(),

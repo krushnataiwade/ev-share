@@ -11,7 +11,7 @@ import type {
 import type { ChargerPrivateDetails } from './chargers';
 import type { SessionDto } from './sessions';
 import type { ReviewDto } from './trust';
-import { blank, numberWithDefault, optionalText, uuidSchema } from './common';
+import { blank, decimalNumber, numberWithDefault, optionalText, uuidSchema } from './common';
 
 /** Free slots are served for at most this many days per request. */
 export const MAX_AVAILABILITY_DAYS = 14;
@@ -181,9 +181,80 @@ export interface BookingDto {
    * while the booking is confirmed or checked in.
    */
   location: ChargerPrivateDetails | null;
+  /**
+   * Path of the society gate pass page (`/gate/<id>/<signature>`) for the driver and host
+   * while the booking is confirmed or checked in; `null` otherwise.
+   */
+  gatePassPath: string | null;
+  /** Energy meter photos read by AI and checked by a person, and what they add up to. */
+  meter: MeterSummaryDto;
   events: BookingEventDto[];
   isDemo: boolean;
   createdAt: string;
+}
+
+export const METER_KINDS = ['START', 'END'] as const;
+export type MeterKind = (typeof METER_KINDS)[number];
+
+/** Multipart field next to the `photo` file. */
+export const meterUploadSchema = z.object({
+  kind: z.enum(METER_KINDS, { error: 'Say whether this is the start or the end reading' }),
+});
+export const meterParamsSchema = z.object({ id: uuidSchema, kind: z.enum(METER_KINDS) });
+/** A person's check of the number the AI read (or typed in when it could not read it). */
+export const meterCorrectionSchema = z.object({
+  valueKwh: decimalNumber('meter reading (kWh)', 0, 9_999_999.99, 2),
+});
+export type MeterCorrectionInput = z.input<typeof meterCorrectionSchema>;
+
+export interface MeterReadingDto {
+  /** The reading in use: the AI's, or the one a person entered. `null` until known. */
+  valueKwh: number | null;
+  /** What the AI read from the photo (`null`: it could not read it). */
+  aiValueKwh: number | null;
+  aiNote: string | null;
+  readBy: 'AI' | 'PERSON';
+  photoUrl: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MeterSummaryDto {
+  start: MeterReadingDto | null;
+  end: MeterReadingDto | null;
+  /** End minus start, once both are known. */
+  energyKwh: number | null;
+  /** Paise for per-kWh pricing (energy × price); `null` for per-hour pricing. */
+  amount: number | null;
+  /** A plain warning when the readings look wrong. */
+  warning: string | null;
+}
+
+export const gatePassParamsSchema = z.object({
+  id: uuidSchema,
+  signature: z.string().regex(/^[A-Za-z0-9_-]{22}$/, 'Invalid pass'),
+});
+
+export const GATE_PASS_STATUSES = ['VALID_NOW', 'UPCOMING', 'EXPIRED', 'NOT_VALID'] as const;
+export type GatePassStatus = (typeof GATE_PASS_STATUSES)[number];
+
+/** What a society guard sees: no address, no phone, the driver's first name only. */
+export interface GatePassDto {
+  status: GatePassStatus;
+  chargerTitle: string;
+  locality: string;
+  city: string;
+  hostName: string;
+  driverFirstName: string;
+  /** Make and model or nickname of the booked vehicle. */
+  vehicle: string | null;
+  registrationNumber: string | null;
+  startAt: string;
+  endAt: string;
+  /** The pass works from 15 minutes before the start until the end. */
+  validFrom: string;
+  validUntil: string;
+  timezone: string;
 }
 
 export interface NotificationDto {

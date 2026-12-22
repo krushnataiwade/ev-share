@@ -78,6 +78,7 @@ export const testCharger: ChargerDto = {
     longitude: 73.7868,
     accessInstructions: 'Ask the guard for bay 14.',
   },
+  loadGuard: null,
   createdAt: '2026-12-18T00:00:00.000Z',
   updatedAt: '2026-12-18T00:00:00.000Z',
 };
@@ -172,6 +173,8 @@ export const testBooking: BookingDto = {
   ],
   review: null,
   canReview: false,
+  gatePassPath: `/gate/b0c1d2e3-f4a5-4b6c-8d7e-9f0a1b2c3d4e/${'s'.repeat(22)}`,
+  meter: { start: null, end: null, energyKwh: null, amount: null, warning: null },
   isDemo: false,
   createdAt: '2026-12-20T10:00:00.000Z',
 };

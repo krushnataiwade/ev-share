@@ -7,6 +7,7 @@ import {
   estimateBookingAmount,
   expandWeeklyRules,
   fitsWithin,
+  guardedRules,
   type hostBookingListQuerySchema,
   hostRespondBy,
   isLateCancellation,
@@ -29,6 +30,7 @@ import {
 import { prisma } from '../../lib/prisma';
 import { busyIntervals, lockCharger } from '../availability/availability.service';
 import type { Viewer } from '../chargers/chargers.service';
+import { loadGuardOf } from '../chargers/loadGuard';
 import {
   BOOKING_INCLUDE,
   type BookingRow,
@@ -108,6 +110,10 @@ export async function prepareBooking(
       bookingMode: true,
       minBookingMinutes: true,
       maxBookingMinutes: true,
+      sanctionedLoadKw: true,
+      homePeakKw: true,
+      busyStartMinute: true,
+      busyEndMinute: true,
       host: { select: { status: true } },
       availabilityRules: { select: { dayOfWeek: true, startMinute: true, endMinute: true } },
     },
@@ -151,6 +157,17 @@ export async function prepareBooking(
     throw businessRule(
       'The charger is not open for all of this time. Choose a time within its weekly hours.',
       [{ path: 'startAt', message: 'Outside the charger’s hours' }],
+    );
+  }
+  const guarded = guardedRules(
+    charger.availabilityRules,
+    loadGuardOf(charger),
+    charger.powerKw.toNumber(),
+  );
+  if (!fitsWithin(expandWeeklyRules(guarded, start, end, charger.timezone), start, end)) {
+    throw businessRule(
+      'The host’s home uses a lot of power at this time, so the charger is closed then (Load Guard). Choose another time.',
+      [{ path: 'startAt', message: 'Closed by Load Guard' }],
     );
   }
 

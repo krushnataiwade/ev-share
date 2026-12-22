@@ -6,6 +6,7 @@ export * from './domain/booking/slots';
 export * from './domain/booking/stateMachine';
 export * from './domain/estimator';
 export * from './domain/geo';
+export * from './domain/loadGuard';
 export * from './domain/simulation';
 export * from './domain/scores';
 export * from './domain/time';

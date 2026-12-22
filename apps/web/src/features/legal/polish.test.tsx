@@ -22,7 +22,11 @@ describe('terms and privacy', () => {
     expect(screen.getByRole('heading', { name: 'Terms of use' })).toBeInTheDocument();
     expect(screen.getAllByText(/simulated/).length).toBeGreaterThan(0);
     expect(screen.getByText(/never their email or phone/)).toBeInTheDocument();
-    expect(screen.getByText(/Google’s Gemini/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/ChargeMate.*sends your messages.*Google’s Gemini/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Meter photos are sent to Google’s Gemini/)).toBeInTheDocument();
+    expect(screen.getByText(/gate pass link shows the driver’s first name/)).toBeInTheDocument();
   });
 });
 

@@ -2,6 +2,7 @@ import type {
   AvailabilityRule,
   ChargerDto,
   CreateChargerInput,
+  LoadGuard,
   UpdateChargerInput,
 } from '@ev-share/shared';
 import { apiRequest } from '@/lib/api';
@@ -18,6 +19,8 @@ export const chargersApi = {
     apiRequest<ChargerDto>(`/chargers/${id}`, json('PATCH', input)),
   setRules: (id: string, rules: AvailabilityRule[]) =>
     apiRequest<ChargerDto>(`/chargers/${id}/availability-rules`, json('PUT', { rules })),
+  setLoadGuard: (id: string, loadGuard: LoadGuard | null) =>
+    apiRequest<ChargerDto>(`/chargers/${id}/load-guard`, json('PUT', { loadGuard })),
   publish: (id: string) => apiRequest<ChargerDto>(`/chargers/${id}/publish`, json('POST')),
   deactivate: (id: string) => apiRequest<ChargerDto>(`/chargers/${id}/deactivate`, json('POST')),
   confirmAvailability: (id: string) =>

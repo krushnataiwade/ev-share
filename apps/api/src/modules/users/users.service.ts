@@ -99,11 +99,14 @@ export async function deleteAccount(userId: string, password: string): Promise<v
       where: { userId },
       data: { displayName: 'Former host', bio: null },
     });
-    // A home address is personal data: keep only the public approximate point.
+    // A home address and its electricity use (Load Guard) are personal data: keep only the
+    // public approximate point.
     await tx.$executeRaw`
       UPDATE "Charger"
       SET "addressLine" = 'Removed', "postalCode" = '', "accessInstructions" = NULL,
           "latitude" = "approxLatitude", "longitude" = "approxLongitude",
+          "sanctionedLoadKw" = NULL, "homePeakKw" = NULL,
+          "busyStartMinute" = NULL, "busyEndMinute" = NULL,
           "status" = CASE WHEN "status" = 'SUSPENDED' THEN "status" ELSE 'INACTIVE' END,
           "updatedAt" = now()
       WHERE "hostId" = ${userId}::uuid`;

@@ -18,6 +18,7 @@ const FIELDS = [
   'nickname',
   'make',
   'model',
+  'registrationNumber',
   'batteryCapacityKwh',
   'maxAcKw',
   'maxDcKw',
@@ -32,6 +33,7 @@ function toFormValues(vehicle?: VehicleDto): DefaultValues<CreateVehicleInput> {
       nickname: '',
       make: '',
       model: '',
+      registrationNumber: '',
       maxDcKw: null,
       connectorTypes: [],
       isDefault: false,
@@ -41,6 +43,7 @@ function toFormValues(vehicle?: VehicleDto): DefaultValues<CreateVehicleInput> {
     nickname: vehicle.nickname,
     make: vehicle.make ?? '',
     model: vehicle.model ?? '',
+    registrationNumber: vehicle.registrationNumber ?? '',
     batteryCapacityKwh: vehicle.batteryCapacityKwh,
     maxAcKw: vehicle.maxAcKw,
     maxDcKw: vehicle.maxDcKw,
@@ -104,6 +107,14 @@ export function VehicleForm({
           {...register('model')}
         />
       </div>
+      <TextField
+        label="Vehicle number (optional)"
+        placeholder="e.g. MH 12 AB 1234"
+        autoCapitalize="characters"
+        hint="Shown on the society gate pass so the guard can let you in."
+        error={errors.registrationNumber?.message}
+        {...register('registrationNumber')}
+      />
       <div className="grid gap-4 sm:grid-cols-3">
         <TextField
           label="Battery (kWh)"

@@ -1,5 +1,5 @@
 import { AMENITY_LABELS, type ChargerDto, CONNECTORS, WEEKDAYS } from '@ev-share/shared';
-import { BadgeCheck, Lock, MapPin, PlugZap, ShieldAlert, Zap } from 'lucide-react';
+import { BadgeCheck, Lock, MapPin, Navigation, PlugZap, ShieldAlert, Zap } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { FormError } from '@/components/form';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { BookingForm } from '@/features/bookings/components/BookingForm';
 import { assetUrl } from '@/lib/api';
+import { googleDirectionsUrl } from '@/lib/directions';
 import { ChargerReviews } from '@/features/trust/components/ChargerReviews';
 import { FavoriteButton } from '@/features/trust/components/FavoriteButton';
 import { ReportProblem } from '@/features/trust/components/ReportProblem';
@@ -273,6 +274,21 @@ export function ChargerDetailPage() {
           >
             <div className="overflow-hidden rounded-lg border">
               <ApproximateAreaMap latitude={data.approxLatitude} longitude={data.approxLongitude} />
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={googleDirectionsUrl(data.approxLatitude, data.approxLongitude)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Navigation aria-hidden="true" />
+                  Directions to the area
+                </a>
+              </Button>
+              <span className="text-muted-foreground">
+                Turn-by-turn to the exact gate appears in your booking once it is confirmed.
+              </span>
             </div>
             {p && (
               <p className="mt-3 flex items-start gap-2 text-sm">

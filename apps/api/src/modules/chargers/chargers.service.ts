@@ -3,12 +3,14 @@ import {
   approximateLocation,
   type ChargerDto,
   createChargerSchema,
+  type LoadGuard,
   type Role,
   type updateChargerSchema,
 } from '@ev-share/shared';
 import type { z } from 'zod';
 import { businessRule, forbidden, invalidTransition, notFound } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
+import { loadGuardColumns } from './loadGuard';
 import { CHARGER_INCLUDE, type ChargerRow, toChargerDto, toChargerInput } from './charger.mapper';
 
 /** Who is asking. Undefined for anonymous visitors. */
@@ -123,6 +125,24 @@ export async function setAvailabilityRules(
     prisma.availabilityRule.createMany({ data: rules.map((rule) => ({ ...rule, chargerId: id })) }),
   ]);
   return toChargerDto((await load(id)) ?? row, { includePrivate: true });
+}
+
+/**
+ * Load Guard: the host's sanctioned load and busy hours. When the charger plus the home's
+ * peak use would pass the sanctioned load, those hours close for bookings. Null turns it off.
+ */
+export async function setLoadGuard(
+  id: string,
+  viewer: Viewer,
+  guard: LoadGuard | null,
+): Promise<ChargerDto> {
+  await loadForOwner(id, viewer, { allowAdmin: false });
+  const updated = await prisma.charger.update({
+    where: { id },
+    data: loadGuardColumns(guard),
+    include: CHARGER_INCLUDE,
+  });
+  return toChargerDto(updated, { includePrivate: true });
 }
 
 /** DRAFT or INACTIVE → ACTIVE. Needs at least one availability window. */

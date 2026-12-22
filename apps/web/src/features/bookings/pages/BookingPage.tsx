@@ -1,5 +1,5 @@
 import { type BookingDto, formatInstant } from '@ev-share/shared';
-import { Car, Clock, KeyRound, MapPin, ReceiptIndianRupee } from 'lucide-react';
+import { Car, Clock, ReceiptIndianRupee } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { FormError } from '@/components/form';
@@ -12,6 +12,9 @@ import { ReportProblem } from '@/features/trust/components/ReportProblem';
 import { ReviewCard } from '@/features/trust/components/ReviewCard';
 import { BookingActions } from '../components/BookingActions';
 import { CheckInCard, ScannedPassCard } from '../components/CheckInCard';
+import { DirectionsCard } from '../components/DirectionsCard';
+import { GatePassCard } from '../components/GatePassCard';
+import { MeterCard } from '../components/MeterCard';
 import { SessionCard } from '../components/SessionCard';
 import { BOOKING_STATUS_LABELS, BOOKING_STATUS_TONE, bookingAmount, bookingTime } from '../format';
 import { useBooking } from '../hooks';
@@ -125,7 +128,6 @@ export function BookingPage() {
 
   const booking = query.data;
   const isHost = booking.viewerRole === 'HOST';
-  const { location } = booking;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
@@ -170,30 +172,10 @@ export function BookingPage() {
       )}
       <CheckInCard booking={booking} />
       <SessionCard booking={booking} />
+      <MeterCard booking={booking} />
       <ReviewCard booking={booking} />
-
-      {location && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>How to get there</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="flex flex-col gap-3">
-              <Fact icon={<MapPin className="size-4" />} label="Address">
-                {location.addressLine}, {booking.charger.locality}, {booking.charger.city}{' '}
-                {location.postalCode}
-              </Fact>
-              {location.accessInstructions && (
-                <Fact icon={<KeyRound className="size-4" />} label="Access notes from the host">
-                  {location.accessInstructions}
-                </Fact>
-              )}
-            </dl>
-          </CardContent>
-        </Card>
-      )}
+      <DirectionsCard booking={booking} />
+      <GatePassCard booking={booking} />
 
       <Card>
         <CardHeader>

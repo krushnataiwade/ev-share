@@ -4,6 +4,7 @@ import {
   bookingNoteSchema,
   checkInSchema,
   createBookingSchema,
+  gatePassParamsSchema,
   hostBookingListQuerySchema,
   idempotencyKeySchema,
   idParamsSchema,
@@ -16,6 +17,7 @@ import { sendOk } from '../../lib/http';
 import { getAuth, requireAuth, requireRole } from '../../middleware/auth';
 import * as bookings from './bookings.service';
 import * as checkIn from './checkIn.service';
+import { getGatePass } from './gatePass';
 
 /** Booking lifecycle for drivers and hosts (PROJECT_CONTEXT §7.2, §8). */
 export function bookingsRouter(clock: Clock): Router {
@@ -29,6 +31,14 @@ export function bookingsRouter(clock: Clock): Router {
     const input = createBookingSchema.parse(req.body);
     const result = await bookings.createBooking(getAuth(req), input, key.data, clock);
     sendOk(res, result.booking, result.created ? 201 : 200);
+  });
+
+  // Public: the guard at the society gate opens this without an account. The signature in
+  // the link is the permission; the answer holds a first name and a vehicle number only.
+  router.get('/gate-passes/:id/:signature', async (req: Request, res: Response) => {
+    const { id, signature } = gatePassParamsSchema.parse(req.params);
+    res.set('Cache-Control', 'no-store');
+    sendOk(res, await getGatePass(id, signature, clock));
   });
 
   router.get('/bookings/me', requireAuth, async (req: Request, res: Response) => {

@@ -19,6 +19,15 @@ const vehicleFields = {
     .min(1, 'Choose at least one connector')
     .refine((list) => new Set(list).size === list.length, { error: 'Connectors must be unique' }),
   isDefault: z.boolean().optional(),
+  /** Shown on the society gate pass so the guard can check the vehicle. */
+  registrationNumber: z
+    .string()
+    .trim()
+    .max(15, 'Must be at most 15 characters')
+    .regex(/^[A-Za-z0-9 -]*$/, 'Use letters, numbers, spaces or dashes')
+    .transform((value) => (value === '' ? null : value.replace(/\s+/g, ' ').toUpperCase()))
+    .nullable()
+    .optional(),
 };
 
 export const createVehicleSchema = z.object(vehicleFields);
@@ -42,6 +51,7 @@ export interface VehicleDto {
   maxDcKw: number | null;
   connectorTypes: ConnectorType[];
   isDefault: boolean;
+  registrationNumber: string | null;
   createdAt: string;
   updatedAt: string;
 }

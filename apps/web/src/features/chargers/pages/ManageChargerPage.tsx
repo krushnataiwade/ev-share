@@ -16,6 +16,7 @@ import {
 import { BlocksEditor } from '@/features/bookings/components/BlocksEditor';
 import { ChargerPhotos } from '../components/ChargerPhotos';
 import { ChargerStatusBadge } from '../components/ChargerStatusBadge';
+import { LoadGuardCard } from '../components/LoadGuardCard';
 import { SafetyChecklist } from '../components/SafetyChecklist';
 import { ScheduleEditor } from '../components/ScheduleEditor';
 import { formatDuration, formatPrice } from '../format';
@@ -238,6 +239,8 @@ export function ManageChargerPage() {
           />
         </CardContent>
       </Card>
+
+      <LoadGuardCard key={`${data.id}-${data.loadGuard ? 'on' : 'off'}`} charger={data} />
 
       <Card>
         <CardHeader>

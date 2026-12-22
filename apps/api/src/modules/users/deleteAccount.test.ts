@@ -54,6 +54,18 @@ describe('DELETE /users/me', () => {
   it('removes personal data, keeps the records, and the account can never sign in again', async () => {
     const host = await createHost(app);
     const charger = await createCharger(app, host.accessToken, { publish: true });
+    await request(app)
+      .put(`/api/v1/chargers/${charger.id}/load-guard`)
+      .set(as(host.accessToken))
+      .send({
+        loadGuard: {
+          sanctionedLoadKw: 5,
+          homePeakKw: 2,
+          busyStartMinute: 1080,
+          busyEndMinute: 1320,
+        },
+      })
+      .expect(200);
 
     const res = await remove(host.accessToken, host.password);
     expect(res.status).toBe(204);
@@ -69,6 +81,10 @@ describe('DELETE /users/me', () => {
       addressLine: 'Removed',
       accessInstructions: null,
       status: 'INACTIVE',
+      sanctionedLoadKw: null,
+      homePeakKw: null,
+      busyStartMinute: null,
+      busyEndMinute: null,
     });
     expect(row.latitude.toString()).toBe(row.approxLatitude.toString());
     expect(

@@ -4,6 +4,7 @@ import {
   idParamsSchema,
   MAX_CHARGER_IMAGES,
   MAX_IMAGE_BYTES,
+  setLoadGuardSchema,
   updateChargerSchema,
   uuidSchema,
 } from '@ev-share/shared';
@@ -93,6 +94,12 @@ export function chargersRouter(): Router {
       sendOk(res, await chargers.setAvailabilityRules(id, getAuth(req), rules));
     },
   );
+
+  router.put('/chargers/:id/load-guard', requireAuth, async (req: Request, res: Response) => {
+    const { id } = idParamsSchema.parse(req.params);
+    const { loadGuard } = setLoadGuardSchema.parse(req.body);
+    sendOk(res, await chargers.setLoadGuard(id, getAuth(req), loadGuard));
+  });
 
   router.post(
     '/chargers/:id/images',

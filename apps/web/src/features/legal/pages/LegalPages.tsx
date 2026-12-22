@@ -96,7 +96,14 @@ export function PrivacyPage() {
         <li>
           Account: name, email, optional phone, and a scrambled (hashed) password, to sign you in.
         </li>
-        <li>Vehicles: make, model, battery and connector, to estimate charging time and cost.</li>
+        <li>
+          Vehicles: make, model, battery and connector, to estimate charging time and cost, and an
+          optional vehicle number for the society gate pass.
+        </li>
+        <li>
+          Hosts who turn on Load Guard: the sanctioned load and the home’s busy hours, seen only by
+          the host, to close those hours for bookings.
+        </li>
         <li>
           Hosts: the charger’s exact address and access notes. These are shown only to a driver with
           a confirmed booking; everyone else sees an approximate area a few hundred metres away.
@@ -105,12 +112,24 @@ export function PrivacyPage() {
           Bookings, check-ins, simulated sessions, reviews and reports, to run the service and keep
           it safe.
         </li>
-        <li>Photos you upload are re-saved without location (GPS) or camera details.</li>
+        <li>
+          Photos you upload, including meter photos, are re-saved without location (GPS) or camera
+          details.
+        </li>
       </ul>
       <h2>What we share</h2>
       <ul>
         <li>A host sees a driver’s name for their bookings, never their email or phone.</li>
         <li>Reviews show only the writer’s first name.</li>
+        <li>
+          A society gate pass link shows the driver’s first name, the vehicle and its number, the
+          host’s name and the booked time to anyone who has the link (meant for the guard). It stops
+          working when the booking ends or is cancelled.
+        </li>
+        <li>
+          Meter photos are sent to Google’s Gemini service to read the number on the meter. Nothing
+          else is sent with them, and a person always confirms the number before it counts.
+        </li>
         <li>
           ChargeMate, the optional chat assistant, sends your messages and your first name to
           Google’s Gemini service to answer them. Do not type personal details into the chat.

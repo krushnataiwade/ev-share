@@ -5,6 +5,7 @@ import type {
   CheckInInput,
   CreateBookingInput,
   HostBookingScope,
+  MeterKind,
   StartSessionInput,
 } from '@ev-share/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -131,6 +132,23 @@ export function useBookingStep() {
     stopSession: useMutation({
       mutationFn: (id: string) => bookingsApi.stopSession(id),
       ...options,
+    }),
+  };
+}
+
+/** Meter photos (read by AI) and the person's confirmation; both return the booking. */
+export function useMeterReadings() {
+  const afterChange = useAfterBookingChange();
+  return {
+    upload: useMutation({
+      mutationFn: ({ id, kind, file }: { id: string; kind: MeterKind; file: File }) =>
+        bookingsApi.uploadMeter(id, kind, file),
+      onSuccess: afterChange,
+    }),
+    confirm: useMutation({
+      mutationFn: ({ id, kind, valueKwh }: { id: string; kind: MeterKind; valueKwh: number }) =>
+        bookingsApi.confirmMeter(id, kind, valueKwh),
+      onSuccess: afterChange,
     }),
   };
 }

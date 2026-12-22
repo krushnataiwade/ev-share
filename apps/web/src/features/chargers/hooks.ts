@@ -1,4 +1,4 @@
-import type { AvailabilityRule, ChargerDto, UpdateChargerInput } from '@ev-share/shared';
+import type { AvailabilityRule, ChargerDto, LoadGuard, UpdateChargerInput } from '@ev-share/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hostKeys } from '@/features/hosts/hooks';
 import { chargersApi } from './api';
@@ -33,6 +33,11 @@ export const useUpdateCharger = () =>
 export const useSetAvailabilityRules = () =>
   useChargerMutation(({ id, rules }: { id: string; rules: AvailabilityRule[] }) =>
     chargersApi.setRules(id, rules),
+  );
+
+export const useSetLoadGuard = () =>
+  useChargerMutation(({ id, loadGuard }: { id: string; loadGuard: LoadGuard | null }) =>
+    chargersApi.setLoadGuard(id, loadGuard),
   );
 
 export const usePublishCharger = () => useChargerMutation(chargersApi.publish);

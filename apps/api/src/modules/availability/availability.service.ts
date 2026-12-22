@@ -7,6 +7,7 @@ import {
   type FieldProblem,
   type FreeSlotsDto,
   freeIntervals,
+  guardedRules,
   type Interval,
   MAX_AVAILABILITY_DAYS,
   MINUTE_MS,
@@ -20,6 +21,7 @@ import { fieldErrors, notFound, slotUnavailable } from '../../lib/errors';
 import { prisma } from '../../lib/prisma';
 import { getBookingPolicy } from '../bookings/policy';
 import { loadForOwner, type Viewer } from '../chargers/chargers.service';
+import { loadGuardOf } from '../chargers/loadGuard';
 
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const MAX_BLOCK_DAYS = 90;
@@ -73,6 +75,11 @@ export async function getFreeSlots(
       bookingMode: true,
       minBookingMinutes: true,
       maxBookingMinutes: true,
+      powerKw: true,
+      sanctionedLoadKw: true,
+      homePeakKw: true,
+      busyStartMinute: true,
+      busyEndMinute: true,
       host: { select: { status: true } },
       availabilityRules: { select: { dayOfWeek: true, startMinute: true, endMinute: true } },
     },
@@ -109,7 +116,11 @@ export async function getFreeSlots(
   const windows =
     to > from
       ? freeIntervals({
-          rules: charger.availabilityRules,
+          rules: guardedRules(
+            charger.availabilityRules,
+            loadGuardOf(charger),
+            charger.powerKw.toNumber(),
+          ),
           busy: await busyIntervals(prisma, charger.id, from, to),
           from: from.getTime(),
           to: to.getTime(),

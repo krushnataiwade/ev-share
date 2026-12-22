@@ -14,6 +14,7 @@ EV Share connects owners of private EV chargers (homes, housing societies, small
 - **No fake AI.** Recommendations come from a transparent, rule-based weighted ranking with visible explanations.
 - **Demo data is flagged** (`isDemo`) and labelled in the UI.
 - **Chat messages go to Google.** ChargeMate sends what you type, with your first name and role (never your email, phone or payment details), to the Google Gemini API; on its free tier Google may use them to improve its products, so don't type private details.
+- **Meter photos go to Google, and a person has the last word.** Meter-photo billing sends only the photo to Gemini to read the kWh number; the driver or host confirms or corrects it, and only confirmed numbers are used for the energy and amount.
 
 ## Features (planned, MVP)
 
@@ -29,6 +30,10 @@ EV Share connects owners of private EV chargers (homes, housing societies, small
 - Explainable Smart Charger Match (rule-based ranking)
 - Reviews (completed bookings only), favorites, reports, in-app notifications
 - Host analytics dashboard and admin panel with audit log
+- Directions: approximate area before booking, exact spot with one-tap Google Maps / Apple Maps navigation after confirmation
+- Society gate pass: a signed link (QR, WhatsApp) the guard opens without an account
+- Load Guard: the host's sanctioned load and busy hours close those hours for bookings when the charger would overload the home
+- Meter-photo billing: start and end meter photos read by AI, confirmed by a person, billed by real kWh
 
 ## Tech stack (planned)
 

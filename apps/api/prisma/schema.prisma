@@ -135,6 +135,7 @@ model User {
   reports           Report[]           @relation("ReportReporter")
   resolvedReports   Report[]           @relation("ReportResolver")
   adminActions      AdminAuditLog[]
+  meterReadings     MeterReading[]
 }
 
 /// Rotating refresh tokens (ADR-06). Only a SHA-256 hash of the token is stored.
@@ -167,6 +168,8 @@ model Vehicle {
   maxDcKw            Decimal?        @db.Decimal(5, 1)
   connectorTypes     ConnectorType[]
   isDefault          Boolean         @default(false)
+  /// Shown on the society gate pass, e.g. "MH12 AB 1234".
+  registrationNumber String?         @db.VarChar(15)
   createdAt          DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
 
@@ -222,6 +225,11 @@ model Charger {
   status                   ChargerStatus      @default(DRAFT)
   verificationStatus       VerificationStatus @default(UNVERIFIED)
   hostConfirmedAvailableAt DateTime?          @db.Timestamptz(3)
+  /// Load Guard (all four set, or none): the busy hours close when home + charger pass the sanctioned load.
+  sanctionedLoadKw         Decimal?           @db.Decimal(4, 1)
+  homePeakKw               Decimal?           @db.Decimal(4, 1)
+  busyStartMinute          Int?               @db.SmallInt
+  busyEndMinute            Int?               @db.SmallInt
   isDemo                   Boolean            @default(false)
   createdAt                DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt                DateTime           @updatedAt @db.Timestamptz(3)
@@ -325,6 +333,7 @@ model Booking {
   session       ChargingSession?
   review        Review?
   reports       Report[]
+  meterReadings MeterReading[]
 
   @@unique([userId, idempotencyKey])
   @@index([userId, startAt])
@@ -413,6 +422,38 @@ enum DataSource {
 
 /// A charging session (PROJECT_CONTEXT §13): simulated only (ADR-11). Progress is computed from
 /// these inputs at read time; the final values are frozen when it ends.
+enum MeterKind {
+  START
+  END
+}
+
+enum MeterReadBy {
+  AI
+  PERSON
+}
+
+/// A photo of an energy meter at the start or end of a booking. The AI reads the number;
+/// the driver or host checks it and may correct it (readBy PERSON).
+model MeterReading {
+  id         String      @id @default(uuid()) @db.Uuid
+  bookingId  String      @db.Uuid
+  booking    Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind       MeterKind
+  /// kWh in use; null until the AI or a person has a number.
+  valueKwh   Decimal?    @db.Decimal(9, 2)
+  aiValueKwh Decimal?    @db.Decimal(9, 2)
+  aiNote     String?     @db.VarChar(200)
+  readBy     MeterReadBy
+  photoUrl   String      @db.VarChar(500)
+  storageKey String      @db.VarChar(300)
+  takenById  String      @db.Uuid
+  takenBy    User        @relation(fields: [takenById], references: [id], onDelete: Restrict)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@unique([bookingId, kind])
+}
+
 model ChargingSession {
   id                      String            @id @default(uuid()) @db.Uuid
   bookingId               String            @unique @db.Uuid

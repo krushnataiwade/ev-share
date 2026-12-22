@@ -25,6 +25,7 @@ const nexon: VehicleDto = {
   nickname: 'Family Nexon',
   make: 'Tata',
   model: 'Nexon EV',
+  registrationNumber: null,
   batteryCapacityKwh: 30,
   maxAcKw: 3.3,
   maxDcKw: 50,

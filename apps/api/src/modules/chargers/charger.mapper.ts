@@ -5,6 +5,7 @@ import {
   type CreateChargerInput,
 } from '@ev-share/shared';
 import type { Prisma } from '../../generated/prisma/client';
+import { loadGuardOf, toLoadGuardDto } from './loadGuard';
 
 /** Everything a charger response needs, loaded in one query. */
 export const CHARGER_INCLUDE = {
@@ -69,6 +70,8 @@ export function toChargerDto(
     isDemo: row.isDemo,
     availabilityRules: row.availabilityRules,
     images: row.images,
+    // The host's home load is private: only the owner (and admins) see it.
+    loadGuard: includePrivate ? toLoadGuardDto(loadGuardOf(row), row.powerKw.toNumber()) : null,
     privateDetails: includePrivate
       ? {
           addressLine: row.addressLine,

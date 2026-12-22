@@ -32,9 +32,12 @@ const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
  * coordinates in EXIF, which would reveal the exact location of a home charger (ADR-12).
  * Re-encoding also means only pixels we produced are ever served.
  */
-export async function processImage(file: { originalname: string; buffer: Buffer }) {
+export async function processImage(
+  file: { originalname: string; buffer: Buffer },
+  field = 'images',
+) {
   const invalid = () =>
-    fieldError('images', `"${file.originalname}" is not a JPEG, PNG or WebP photo.`);
+    fieldError(field, `"${file.originalname}" is not a JPEG, PNG or WebP photo.`);
   if (!ALLOWED_EXTENSIONS.test(file.originalname) || !sniffImageType(file.buffer)) throw invalid();
 
   try {

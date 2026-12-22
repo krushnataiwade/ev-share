@@ -44,6 +44,13 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        // Society gate pass: public, the guard has no account. The signed link is the permission.
+        path: 'gate/:id/:signature',
+        lazy: async () => ({
+          Component: (await import('@/features/bookings/pages/GatePassPage')).GatePassPage,
+        }),
+      },
+      {
         element: <GuestOnly />,
         children: [
           {

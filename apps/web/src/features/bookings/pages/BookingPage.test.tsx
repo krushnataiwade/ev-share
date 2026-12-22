@@ -61,6 +61,27 @@ describe('BookingPage', () => {
     ]);
   });
 
+  it('gives a confirmed driver one-tap directions to the exact spot and a gate pass', async () => {
+    renderPage(testBooking);
+    expect(await screen.findByRole('heading', { name: 'How to get there' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Directions in Google Maps' })).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/dir/?api=1&destination=18.559000,73.786800',
+    );
+    expect(screen.getByRole('link', { name: 'Directions in Apple Maps' })).toHaveAttribute(
+      'href',
+      'https://maps.apple.com/?daddr=18.559000,73.786800',
+    );
+
+    expect(screen.getByRole('heading', { name: 'Society gate pass' })).toBeVisible();
+    const gateUrl = `${window.location.origin}${testBooking.gatePassPath}`;
+    expect(screen.getByText(gateUrl)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Gate pass QR code' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Share on WhatsApp' }).getAttribute('href')).toContain(
+      encodeURIComponent(gateUrl),
+    );
+  });
+
   it('lets the host accept or decline a request, and keeps the address from the driver', async () => {
     const request: BookingDto = {
       ...testBooking,
@@ -86,11 +107,13 @@ describe('BookingPage', () => {
       status: 'PENDING',
       hostRespondBy: '2026-12-21T12:00:00.000Z',
       location: null,
+      gatePassPath: null,
     });
     expect(
       await screen.findByText(/Waiting for Asha to answer, at the latest by Mon, 21 Dec, 5:30 pm/),
     ).toBeVisible();
     expect(screen.queryByText('How to get there')).not.toBeInTheDocument();
+    expect(screen.queryByText('Society gate pass')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel booking' })).toBeInTheDocument();
   });
 });
